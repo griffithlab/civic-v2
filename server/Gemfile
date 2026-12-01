@@ -73,8 +73,6 @@ gem "connection_pool", "< 3"
 gem "aws-sdk-s3", "~> 1.208.0"
 gem "obo", "~> 0.1.5"
 
-gem "activejob-null", "~> 0.0.1"
-
 gem "solid_errors", "~> 0.6.0"
 
 # news post editing
@@ -108,8 +106,6 @@ group :development do
 
   gem "solargraph"
   gem "solargraph-rails"
-
-  gem "dockerfile-rails", ">= 1.5"
 end
 
 group :test do
