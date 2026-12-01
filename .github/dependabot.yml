@@ -9,3 +9,16 @@ updates:
       github-actions:
         patterns:
           - "*"
+
+  # Keep Ruby gems up to date; review Brakeman updates separately.
+  - package-ecosystem: "bundler"
+    directory: "/server"
+    schedule:
+      interval: "weekly"
+    groups:
+      ruby-gems:
+        applies-to: "version-updates"
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "brakeman"
