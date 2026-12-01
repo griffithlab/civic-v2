@@ -1,7 +1,11 @@
 require "active_support/core_ext/integer/time"
 
 Rails.application.configure do
-  config.x.omniauth_full_host = "http://127.0.0.1:3000"
+  # Browser-facing origin used for OAuth callbacks and trusted return URLs.
+  config.x.omniauth_full_host = ENV.fetch(
+    "CIVIC_OMNIAUTH_FULL_HOST",
+    "http://127.0.0.1:4200"
+  )
 
   # Settings specified here will take precedence over those in config/application.rb.
 
