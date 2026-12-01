@@ -3,7 +3,6 @@ on:
   push:
     branches: [ main, staging ]
   pull_request:
-    branches: [ main, staging]
 
 jobs:
   scan_ruby:
@@ -11,13 +10,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up ruby
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
         with:
           bundler-cache: true
-          ruby-version: '4.0.1'
+          ruby-version: '4.0'
           working-directory: ./server
 
       - name: Scan for security vulnerabilities
@@ -28,12 +27,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up ruby
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
         with:
-          ruby-version: '4.0.1'
+          ruby-version: '4.0'
           working-directory: ./server
           bundler-cache: true
 
@@ -56,16 +55,16 @@ jobs:
 
     steps:
       - name: 'Checkout code'
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: 'Setup elasticsearch'
-        uses: ankane/setup-elasticsearch@v1
+        uses: ankane/setup-elasticsearch@31ef32c3c8f64eb06167398f88ca6582fd2aad6d # v1
 
       - name: 'Setup Ruby'
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
         with:
           bundler-cache: true
-          ruby-version: '4.0.1'
+          ruby-version: '4.0'
           working-directory: ./server
 
       - name: Setup DB
@@ -89,10 +88,10 @@ jobs:
 
     steps:
       - name: 'Checkout code'
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
 

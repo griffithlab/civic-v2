@@ -164,7 +164,7 @@ export class CvcCommentsTableComponent implements OnInit, OnChanges {
         if (!pageInfo.hasNextPage) {
           this.noMoreRows$.next(true)
           this.cdr.detectChanges()
-          setInterval(() => this.noMoreRows$.next(false))
+          setTimeout(() => this.noMoreRows$.next(false))
         }
       })
   }

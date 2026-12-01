@@ -1529,7 +1529,7 @@ type BrowsePhenotypeEdge {
 type BrowseSource {
   authors: [String!]!
   citation: String!
-  citationId: Int!
+  citationId: String!
   clinicalTrials: [ClinicalTrial!]!
   deprecated: Boolean!
   displayType: String!
@@ -1754,7 +1754,7 @@ type BrowseUser {
   orcid: String
   organizations: [Organization!]!
   organizationsWithApprovalPrivileges: [Organization!]!
-  profileImagePath(size: Int = 56): String
+  profileImagePath(size: Int = 64): String
   ranks: Ranks!
   revisionCount: Int!
   role: UserRole!
@@ -6991,7 +6991,7 @@ type LeaderboardOrganization {
   name: String!
   orgAndSuborgsStatsHash: Stats!
   orgStatsHash: Stats!
-  profileImagePath(size: Int = 56): String
+  profileImagePath(size: Int = 64): String
   rank: Int!
   ranks: Ranks!
   subGroups: [Organization!]!
@@ -7134,7 +7134,7 @@ type LeaderboardUser {
   orcid: String
   organizations: [Organization!]!
   organizationsWithApprovalPrivileges: [Organization!]!
-  profileImagePath(size: Int = 56): String
+  profileImagePath(size: Int = 64): String
   rank: Int!
   ranks: Ranks!
   role: UserRole!
@@ -8829,7 +8829,7 @@ type Organization {
   name: String!
   orgAndSuborgsStatsHash: Stats!
   orgStatsHash: Stats!
-  profileImagePath(size: Int = 56): String
+  profileImagePath(size: Int = 64): String
   ranks: Ranks!
   subGroups: [Organization!]!
   url: String!
@@ -10948,6 +10948,7 @@ type Query {
     status: SourceSuggestionStatus
     submitter: String
     submitterId: Int
+    therapyName: String
   ): SourceSuggestionConnection!
 
   """
@@ -12584,6 +12585,7 @@ type Source implements Commentable & EventSubject {
     sortBy: DateSort
   ): CommentConnection!
   deprecated: Boolean!
+  displayName: String!
   displayType: String!
 
   """
@@ -12621,6 +12623,7 @@ type Source implements Commentable & EventSubject {
   fullJournalTitle: String
   fullyCurated: Boolean!
   id: Int!
+  isPreprint: Boolean!
   journal: String
   lastCommentEvent: Event
   link: String!
@@ -12743,6 +12746,7 @@ type SourcePopover implements Commentable & EventSubject {
     sortBy: DateSort
   ): CommentConnection!
   deprecated: Boolean!
+  displayName: String!
   displayType: String!
 
   """
@@ -12781,6 +12785,7 @@ type SourcePopover implements Commentable & EventSubject {
   fullJournalTitle: String
   fullyCurated: Boolean!
   id: Int!
+  isPreprint: Boolean!
   journal: String
   lastCommentEvent: Event
   link: String!
@@ -12811,6 +12816,7 @@ input SourceSearchFilter {
   deprecated: BooleanSearchInput
   evidenceItems: EvidenceItemSearchFilter
   id: IntSearchInput
+  isPreprint: BooleanSearchInput
   isRetracted: BooleanSearchInput
   journal: StringSearchInput
   sourceType: SourceSourceTypeSearchInput
@@ -12821,6 +12827,8 @@ input SourceSearchFilter {
 enum SourceSource {
   ASCO
   ASH
+  BIORXIV
+  MEDRXIV
   PUBMED
 }
 
@@ -12881,6 +12889,8 @@ type SourceSuggestion implements EventOriginObject & EventSubject {
   reason: String
   source: Source
   status: SourceSuggestionStatus!
+  therapies: [Therapy!]!
+  therapyInteractionType: TherapyInteraction
   user: User
 }
 
@@ -13980,6 +13990,16 @@ input SuggestSourceInput {
   Internal CIViC ID for the source to suggest. Use the AddRemoteCitation mutation to populate this if needed.
   """
   sourceId: Int!
+
+  """
+  List of IDs of CIViC Therapy entries for this Source Suggestion. An empty list indicates none.
+  """
+  therapyIds: [Int!]!
+
+  """
+  Therapy interaction type for cases where more than one Therapy ID is provided.
+  """
+  therapyInteractionType: TherapyInteraction
 }
 
 """
@@ -14060,6 +14080,7 @@ enum TaggableEntity {
   EVIDENCE_ITEM
   FEATURE
   MOLECULAR_PROFILE
+  ORGANIZATION
   REVISION
   ROLE
   SOURCE
@@ -14460,7 +14481,7 @@ type User {
   orcid: String
   organizations: [Organization!]!
   organizationsWithApprovalPrivileges: [Organization!]!
-  profileImagePath(size: Int = 56): String
+  profileImagePath(size: Int = 64): String
   ranks: Ranks!
   role: UserRole!
   statsHash: Stats!

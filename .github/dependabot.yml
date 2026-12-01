@@ -1,0 +1,24 @@
+version: 2
+updates:
+  # Keep the commit SHAs that pin the workflow actions up to date.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  # Keep Ruby gems up to date; review Brakeman updates separately.
+  - package-ecosystem: "bundler"
+    directory: "/server"
+    schedule:
+      interval: "weekly"
+    groups:
+      ruby-gems:
+        applies-to: "version-updates"
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "brakeman"
