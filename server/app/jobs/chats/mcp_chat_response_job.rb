@@ -2,9 +2,9 @@ module Chats
   class McpChatResponseJob < ChatJob
     def perform(chat_id)
       chat = Chats::Chat.find(chat_id)
-      RubyLLM::MCP.establish_connection do |clients|
+      McpClient.open do |tools|
         chat.with_instructions(Constants::MCP_INSTRUCTIONS)
-          .with_tools(*clients[:civic].tools)
+          .with_tools(*tools)
           .complete { |_chunk| }
       end
     end

@@ -38,11 +38,6 @@ Rails.application.routes.draw do
       end
       resources :messages, only: [ :create ]
     end
-    resources :models, only: [ :index, :show ] do
-      collection do
-        post :refresh
-      end
-    end
   end
 
   require "sidekiq/web"

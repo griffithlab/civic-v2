@@ -50,6 +50,7 @@
 <div class="shrink-0 border-t border-gray-200 bg-white">
   <div class="max-w-4xl mx-auto px-3 sm:px-4 py-4">
     <%= render "chats/messages/form", chat: @chat, message: @message %>
+    <%= render "chats/chats/usage", chat: @chat %>
     <%= render "chats/shared/disclaimer" %>
   </div>
 </div>

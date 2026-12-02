@@ -4,7 +4,7 @@ module Chats
       chat = Chats::Chat.find(chat_id)
 
       chat.with_instructions(Chats::Constants::CHAT_INSTRUCTIONS)
-        .with_tool(Chats::SearchDocs)
+        .with_tools(Chats::SearchDocs)
         .with_schema(Chats::ChatResponseSchema)
         .complete { |_chunk| }
     end

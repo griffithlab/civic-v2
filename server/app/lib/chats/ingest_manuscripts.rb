@@ -34,7 +34,7 @@ module Chats
       else
         chat = RubyLLM.chat.with_schema(Chats::ManuscriptSchema)
         resp = chat.ask(Chats::Constants::PDF_INSTRUCTIONS, with: file_path)
-        resp.content["title"]
+        resp.parsed["title"]
       end
 
       full_text = []

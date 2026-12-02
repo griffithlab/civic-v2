@@ -5,8 +5,7 @@ module Chats
     CHAT_TYPES = %w[curation mcp].freeze
 
     acts_as_chat messages_foreign_key: :chat_id,
-                 message_class: "Chats::Message",
-                 model_class: "Chats::Model"
+                 message_class: "Chats::Message"
 
     belongs_to :user, class_name: "::User"
 

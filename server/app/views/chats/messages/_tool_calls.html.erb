@@ -1,5 +1,5 @@
 <div class="space-y-2 mb-3">
-  <% message.tool_calls.each do |tool_call| %>
+  <% message.tool_calls.each_value do |tool_call| %>
     <details class="tool-call-details rounded-xl border-l-4 border-civic-purple bg-purple-50 overflow-hidden shadow-sm" open>
       <summary class="flex items-center gap-2 px-4 py-2 cursor-pointer hover:bg-purple-100/50 transition-colors">
         <%= render "chats/shared/icons/gear", css: "h-4 w-4 text-civic-purple shrink-0" %>

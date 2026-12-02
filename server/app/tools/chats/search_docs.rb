@@ -1,7 +1,7 @@
 module Chats
   class SearchDocs < RubyLLM::Tool
     description "Searches the contents of the CIViC ReadTheDocs documentation"
-    param :query, desc: "Search query"
+    parameter :query, type: :string, description: "Search query"
 
     def execute(query:)
       embedding = RubyLLM.embed(query).vectors
