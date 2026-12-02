@@ -299,6 +299,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_27_120000) do
   create_table "chats_chats", force: :cascade do |t|
     t.string "chat_type", default: "curation", null: false
     t.datetime "created_at", null: false
+    t.boolean "deleted", default: false, null: false
     t.boolean "is_public", default: false, null: false
     t.bigint "model_id"
     t.string "name"
@@ -308,6 +309,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_27_120000) do
     t.index ["chat_type"], name: "index_chats_chats_on_chat_type"
     t.index ["model_id"], name: "index_chats_chats_on_model_id"
     t.index ["public_id"], name: "index_chats_chats_on_public_id", unique: true, where: "(public_id IS NOT NULL)"
+    t.index ["user_id", "created_at"], name: "index_active_chats_on_user_and_created_at", where: "(deleted = false)"
     t.index ["user_id"], name: "index_chats_chats_on_user_id"
   end
 
@@ -336,6 +338,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_27_120000) do
     t.integer "thinking_tokens"
     t.bigint "tool_call_id"
     t.datetime "updated_at", null: false
+    t.index ["chat_id", "role", "created_at"], name: "index_chats_messages_on_chat_id_and_role_and_created_at"
     t.index ["chat_id"], name: "index_chats_messages_on_chat_id"
     t.index ["model_id"], name: "index_chats_messages_on_model_id"
     t.index ["role"], name: "index_chats_messages_on_role"
@@ -369,7 +372,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_27_120000) do
     t.datetime "created_at", null: false
     t.bigint "message_id", null: false
     t.string "name", null: false
-    t.string "thought_signature"
+    t.text "thought_signature"
     t.string "tool_call_id", null: false
     t.datetime "updated_at", null: false
     t.index ["message_id"], name: "index_chats_tool_calls_on_message_id"
@@ -1151,6 +1154,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_27_120000) do
     t.boolean "accepted_license"
     t.integer "area_of_expertise"
     t.text "bio"
+    t.boolean "chat_rate_limit_exempt", default: false, null: false
     t.integer "country_id"
     t.datetime "created_at", precision: nil
     t.boolean "deleted", default: false
