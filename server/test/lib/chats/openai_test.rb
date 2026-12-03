@@ -40,7 +40,7 @@ class Chats::OpenaiTest < ActiveSupport::TestCase
         location: "guide.html", document_source: :read_the_docs, embedding: Chats::Embeddings.embed("Curation guidance."))
       chat = users(:curator).chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER)
       question = chat.messages.create!(role: :user, content: "How do I curate?")
-      Chats::ChatResponseJob.perform_now(chat.id)
+      Chats::ChatResponseJob.perform_now(chat.id, question.id)
       assert_nil chat.reload.response_error
       assert_equal 2, chat.ruby_llm_usages.count
       assert chat.cost.total.positive?

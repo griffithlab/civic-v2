@@ -26,6 +26,7 @@
                  class="bg-gray-100 text-gray-800 text-sm font-semibold rounded px-2 py-1 border border-gray-300 focus:border-civic-purple focus:outline-none focus:ring-1 focus:ring-civic-purple" />
         </span>
       </h1>
+      <%= render "chats/chats/usage", chat: @chat %>
     </div>
   </div>
 
@@ -40,9 +41,9 @@
     <% messages.each do |message| %>
       <%= render message %>
     <% end %>
-    <% if messages.any? && messages.last.role == "user" %>
-      <%= render "chats/messages/typing_indicator" %>
-    <% end %>
+  </div>
+  <div class="max-w-4xl mx-auto px-3 sm:px-4 pb-6">
+    <%= render "chats/chats/response_status", chat: @chat %>
   </div>
 </div>
 
@@ -50,7 +51,6 @@
 <div class="shrink-0 border-t border-gray-200 bg-white">
   <div class="max-w-4xl mx-auto px-3 sm:px-4 py-4">
     <%= render "chats/messages/form", chat: @chat, message: @message %>
-    <%= render "chats/chats/usage", chat: @chat %>
     <%= render "chats/shared/disclaimer" %>
   </div>
 </div>

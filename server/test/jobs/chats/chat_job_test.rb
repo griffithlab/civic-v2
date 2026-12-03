@@ -1,0 +1,150 @@
+require "test_helper"
+require "turbo/broadcastable/test_helper"
+require_relative "../../support/chats_llm_helpers"
+
+class Chats::ChatJobTest < ActiveSupport::TestCase
+  include ChatsLlmHelpers
+  include Turbo::Broadcastable::TestHelper
+
+  class DocumentationTool < RubyLLM::Tool
+    description "Read a local documentation fixture"
+    parameter :query, type: :string
+    attr_accessor :on_call
+
+    def execute(query:)
+      on_call&.call
+      { contents: "Documentation for #{query}" }.to_json
+    end
+  end
+
+  setup do
+    @chat = users(:curator).chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER)
+    @message = @chat.messages.create!(role: :user, content: "Question")
+  end
+
+  test "redelivery after completion does not create another answer or usage record" do
+    stubs = Faraday::Adapter::Test::Stubs.new
+    stubs.post("/openai/v1/responses") do |env|
+      request = JSON.parse(env.body)
+      assert_equal true, request.fetch("stream")
+      refute request.key?("max_output_tokens")
+      responses_stream_response(env, output: answer_output({ answer_text: "Answer", sources_cited: [] }.to_json))
+    end
+    with_bedrock_stubs(stubs) do
+      2.times { Chats::ChatResponseJob.perform_now(@chat.id, @message.id) }
+      assert_nil @chat.reload.response_error
+      assert_equal 1, @chat.messages.where(role: "assistant").count
+      assert_equal 1, @chat.ruby_llm_usages.count
+      html = ApplicationController.render(partial: "chats/chats/response_status", locals: { chat: @chat })
+      refute_includes html, "typing_placeholder"
+    end
+  end
+
+  test "redelivery resumes after persisted instructions and an abandoned empty placeholder" do
+    @chat.messages.create!(role: :system, content: "Existing instructions")
+    placeholder = @chat.messages.create!(role: :assistant, content: "")
+    stubs = Faraday::Adapter::Test::Stubs.new
+    stubs.post("/openai/v1/responses") do |env|
+      refute JSON.parse(env.body).fetch("input").any? { |item| item["role"] == "assistant" }
+      assert @chat.reload.response_pending?
+      html = ApplicationController.render(partial: "chats/chats/response_status", locals: { chat: @chat })
+      assert_includes html, "typing_placeholder"
+      responses_stream_response(env, output: answer_output({ answer_text: "Recovered", sources_cited: [] }.to_json))
+    end
+    with_bedrock_stubs(stubs) { Chats::ChatResponseJob.perform_now(@chat.id, @message.id) }
+    refute Chats::Message.exists?(placeholder.id)
+    assert_nil @chat.reload.response_error
+    assert_equal 1, @chat.messages.where(role: :assistant).count
+    refute @chat.response_pending?
+  end
+
+  test "parallel tool calls persist both results and keep the question pending until the final answer" do
+    tool = DocumentationTool.new
+    barrier = Concurrent::CyclicBarrier.new(2)
+    tool.on_call = -> do
+      assert barrier.wait(5), "Both tool calls should start before either finishes"
+      assert Chats::Chat.find(@chat.id).response_pending?
+    end
+    stubs = Faraday::Adapter::Test::Stubs.new
+    stubs.post("/openai/v1/responses") do |env|
+      responses_stream_response(env, output: %w[documentation publications].map do |query|
+        { type: "function_call", call_id: "pending-#{query}", name: tool.name, arguments: { query: query }.to_json }
+      end)
+    end
+    stubs.post("/openai/v1/responses") do |env|
+      assert @chat.reload.response_pending?
+      results = JSON.parse(env.body).fetch("input").select { |item| item["type"] == "function_call_output" }
+      assert_equal %w[pending-documentation pending-publications], results.map { |item| item.fetch("call_id") }.sort
+      responses_stream_response(env, output: answer_output({ answer_text: "Final answer", sources_cited: [] }.to_json))
+    end
+    stub_const(Chats, :SearchDocs, tool) do
+      with_bedrock_stubs(stubs) { Chats::ChatResponseJob.perform_now(@chat.id, @message.id) }
+    end
+    assert_nil @chat.reload.response_error
+    refute @chat.response_pending?
+    assert_equal 2, @chat.messages.where(role: :tool).count
+    assert_equal 2, @chat.ruby_llm_usages.count
+  end
+
+  test "incomplete empty and malformed curation answers show errors without losing usage" do
+    [ [ nil, "max_output_tokens" ], [ { answer_text: "Partial answer", sources_cited: [] }.to_json, "max_output_tokens" ],
+      [ nil, nil ], [ "{", nil ], [ { answer_text: " ", sources_cited: [] }.to_json, nil ],
+      [ { answer_text: "Answer", sources_cited: [ "invalid source" ] }.to_json, nil ],
+      [ "Filtered answer", "content_filter" ] ].each_with_index do |(content, reason), index|
+      @chat.update!(response_error: nil)
+      question = index.zero? ? @message : @chat.messages.create!(role: :user, content: "Try again")
+      stubs = Faraday::Adapter::Test::Stubs.new
+      stubs.post("/openai/v1/responses") do |env|
+        responses_stream_response(env, output: content ? answer_output(content) : [], reason: reason)
+      end
+      with_bedrock_stubs(stubs) do
+        2.times { Chats::ChatResponseJob.perform_now(@chat.id, question.id) }
+      end
+      assert @chat.reload.response_error.present?, [ content, reason ].inspect
+      assert_match(/length limit/, @chat.response_error) if reason == "max_output_tokens"
+      refute @chat.response_pending?
+      assert_equal index + 1, @chat.ruby_llm_usages.count
+      assert @chat.cost.total.positive?
+      html = ApplicationController.render(partial: "chats/chats/response_status", locals: { chat: @chat })
+      assert_includes html, @chat.response_error
+      refute_includes html, "typing_placeholder"
+    end
+  end
+
+  test "finishing broadcasts only the submit button so a draft is not replaced" do
+    @chat.update!(response_error: "Request failed")
+    broadcasts = capture_turbo_stream_broadcasts([ @chat.user, @chat ]) { @chat.broadcast_response_update }
+    assert_equal %w[response_status chat_usage chat_send], broadcasts.map { |item| item["target"] }
+    button = broadcasts.find { |item| item["target"] == "chat_send" }
+    refute button.at_css("#chat_send").key?("disabled")
+  end
+
+  test "failed billable attempt is recorded without automatic retries and shows an error" do
+    requests = 0
+    stubs = Faraday::Adapter::Test::Stubs.new
+    stubs.post("/openai/v1/responses") do
+      requests += 1
+      raise Faraday::TimeoutError, "fixture timeout"
+    end
+    with_bedrock_stubs(stubs) do
+      Chats::ChatResponseJob.perform_now(@chat.id, @message.id)
+      assert_match(/could not be completed/, @chat.reload.response_error)
+      assert_equal 1, requests
+      assert_equal "failed", @chat.ruby_llm_usages.sole.status
+    end
+  end
+
+  test "deletion while the provider responds retains the recorded usage" do
+    stubs = Faraday::Adapter::Test::Stubs.new
+    stubs.post("/openai/v1/responses") do |env|
+      @chat.soft_delete!
+      responses_stream_response(env, output: answer_output({ answer_text: "Finished after deletion", sources_cited: [] }.to_json))
+    end
+    with_bedrock_stubs(stubs) do
+      Chats::ChatResponseJob.perform_now(@chat.id, @message.id)
+      assert @chat.reload.deleted?
+      assert @chat.ruby_llm_usages.exists?
+      assert @chat.cost.total.positive?
+    end
+  end
+end

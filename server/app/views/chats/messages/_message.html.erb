@@ -64,16 +64,6 @@
           <div class="bg-civic-purple-light rounded-2xl rounded-tl-sm px-5 py-4 shadow-sm border border-purple-200">
             <div id="message_<%= message.id %>_content" class="message-content leading-relaxed text-gray-800"><%= message.chat.curation? ? "The answer could not be formatted. Please try again." : chat_markdown(message.content) %></div>
           </div>
-        <% elsif !message.tool_call? %>
-          <div class="bg-civic-purple-light rounded-2xl rounded-tl-sm px-5 py-4 shadow-sm border border-purple-200">
-            <div id="message_<%= message.id %>_content" class="message-content leading-relaxed text-gray-800">
-              <div class="flex items-center gap-1.5 py-1">
-                <span class="typing-dot w-2 h-2 rounded-full bg-purple-400 inline-block"></span>
-                <span class="typing-dot w-2 h-2 rounded-full bg-purple-400 inline-block"></span>
-                <span class="typing-dot w-2 h-2 rounded-full bg-purple-400 inline-block"></span>
-              </div>
-            </div>
-          </div>
         <% end %>
       </div>
     </div>

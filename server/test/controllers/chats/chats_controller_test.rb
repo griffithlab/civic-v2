@@ -1,0 +1,124 @@
+require "test_helper"
+
+class Chats::ChatsControllerTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+
+  setup do
+    @previous_api_hmac_key = Constants::API_HMAC_KEY
+    Constants.send(:remove_const, :API_HMAC_KEY)
+    Constants.const_set(:API_HMAC_KEY, "test-api-hmac-key")
+    @user = users(:curator)
+    @api_key = ApiKey.create!(bearer: @user)
+    @model = create_model
+  end
+
+  teardown do
+    Constants.send(:remove_const, :API_HMAC_KEY)
+    Constants.const_set(:API_HMAC_KEY, @previous_api_hmac_key)
+  end
+
+  test "destroy soft deletes the chat while retaining its messages" do
+    chat = @user.chats.create!(name: "Chat to delete", model: @model)
+    message = chat.messages.create!(role: "user", content: "Retain me")
+
+    assert_no_difference -> { Chats::Chat.count } do
+      assert_no_difference -> { Chats::Message.count } do
+        delete chats_chat_path(chat), headers: authorization_headers
+      end
+    end
+
+    assert_redirected_to new_chats_chat_path
+    assert chat.reload.deleted?
+    assert Chats::Message.exists?(message.id)
+    refute @user.chats.reload.exists?(chat.id)
+
+    get chats_root_path, headers: authorization_headers
+    assert_response :success
+    refute_includes response.body, "Chat to delete"
+
+    get chats_chat_path(chat), headers: authorization_headers
+    assert_response :not_found
+
+    assert_no_enqueued_jobs do
+      assert_no_difference -> { Chats::Message.count } do
+        post chats_chat_messages_path(chat),
+          params: { message: { content: "Do not add me" } },
+          headers: authorization_headers
+      end
+    end
+    assert_response :not_found
+  end
+
+  test "destroy revokes public sharing" do
+    chat = @user.chats.create!(name: "Shared chat", model: @model)
+    chat.make_public!
+    public_id = chat.public_id
+
+    delete chats_chat_path(chat), headers: authorization_headers
+
+    chat.reload
+    refute chat.is_public?
+    assert_nil chat.public_id
+    refute Chats::Chat.publicly_shared.exists?(chat.id)
+
+    get shared_chat_path(public_id)
+    assert_redirected_to root_path
+  end
+
+  test "failed or aborted response enqueue keeps the question and shows a recoverable error" do
+    [ true, false ].each do |raises|
+      failing_job = Class.new
+      failing_job.define_singleton_method(:perform_later) do |*|
+        raise ActiveJob::EnqueueError, "fixture queue failure" if raises
+        false
+      end
+      stub_const(Chats, :ChatResponseJob, failing_job) do
+        assert_no_enqueued_jobs do
+          assert_difference -> { @user.chats.count }, 1 do
+            post chats_root_path, params: { chat: { prompt: "Keep this question" } }, headers: authorization_headers
+          end
+        end
+      end
+      chat = @user.chats.order(:id).last
+      assert_redirected_to chats_chat_path(chat)
+      assert_equal "Keep this question", chat.messages.sole.content
+      assert_equal "Your question could not be queued. Please try again.", chat.response_error
+      refute chat.response_pending?
+      get chats_chat_path(chat), headers: authorization_headers
+      assert_response :success
+      assert_select "#response_status", text: /could not be queued/
+      assert_select "#chat_send:not([disabled])"
+    end
+  end
+
+  test "naming enqueue failure does not lose the queued response or question" do
+    failing_job = Class.new
+    failing_job.define_singleton_method(:perform_later) { |*| raise ActiveJob::EnqueueError, "fixture naming failure" }
+    stub_const(Chats, :ChatNameJob, failing_job) do
+      assert_enqueued_jobs 1, only: Chats::ChatResponseJob do
+        post chats_root_path, params: { chat: { prompt: "Answer this question" } }, headers: authorization_headers
+      end
+    end
+    chat = @user.chats.order(:id).last
+    assert_redirected_to chats_chat_path(chat)
+    assert_equal "Answer this question", chat.messages.sole.content
+    assert_nil chat.response_error
+    assert chat.response_pending?
+    assert_enqueued_with(job: Chats::ChatResponseJob, args: [ chat.id, chat.messages.sole.id ])
+  end
+
+  private
+
+  def authorization_headers
+    { "Authorization" => "Bearer #{@api_key.token}" }
+  end
+
+  def create_model
+    RubyLLM::ActiveRecord::Model.create!(
+      model_id: "soft-delete-controller-#{SecureRandom.hex(4)}",
+      name: "Soft Delete Controller",
+      provider: "test",
+      pricing: {}
+    )
+  end
+end

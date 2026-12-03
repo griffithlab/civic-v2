@@ -20,9 +20,7 @@ module Chats
     end
 
     def broadcast_message_append
-      if role == "assistant"
-        broadcast_remove_to chat.user, chat, target: "typing_placeholder"
-      end
+      return if Chats::Chat.where(id: chat_id, deleted: true).exists?
 
       broadcast_append_to chat.user, chat,
         target: "messages",
@@ -31,6 +29,8 @@ module Chats
     end
 
     def broadcast_message_replace
+      return if Chats::Chat.where(id: chat_id, deleted: true).exists?
+
       broadcast_replace_to chat.user, chat,
         target: "message_#{id}",
         partial: "chats/messages/message",
