@@ -100,6 +100,16 @@ class Chats::RateLimitTest < ActiveSupport::TestCase
     end
   end
 
+  test "2.1 owner-only usage does not enter the conversation budget" do
+    RubyLLM::ActiveRecord::Usage.create!(owner: @user, operation: "chat", provider: "openai",
+      model: Chats::Models::TITLE, status: "succeeded", total_cost: 100)
+    record_usage(2)
+    decision = Chats::RateLimit.check(@user)
+    assert decision.allowed?
+    assert_equal 2, decision.used_usd
+    assert_equal 0, decision.unpriced_usages
+  end
+
   private
 
   def record_usage(cost, **attributes)
