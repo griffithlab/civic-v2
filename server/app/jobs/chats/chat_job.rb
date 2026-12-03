@@ -1,9 +1,10 @@
 module Chats
   class ChatJob < ::ApplicationJob
-    before_perform :ensure_bedrock_credentials
+    private
 
-    def ensure_bedrock_credentials
-      BedrockCredentials.ensure_fresh!
+    def configure_chat(chat)
+      chat.with_model(Models::ANSWER, provider: Models::PROVIDER, protocol: Models::PROTOCOL)
+        .with_tool_options(choice: :required, concurrency: true)
     end
   end
 end

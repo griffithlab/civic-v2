@@ -12,16 +12,22 @@ class Chats::RequiredToolTest < ActiveSupport::TestCase
     end
   end
 
-  test "structured tool requests persist results and replay them after reload" do
+  %w[development production].each do |environment|
+  test "#{environment} routes structured tool requests and replays persisted results after reload" do
     requests = []
     stubs = Faraday::Adapter::Test::Stubs.new
     3.times do |index|
-      stubs.post("/v1/responses") do |env|
-        assert_equal "api.openai.com", env.url.host
-        assert_equal "Bearer fixture-openai-key", env.request_headers.fetch("Authorization")
+      stubs.post(environment == "production" ? "/openai/v1/responses" : "/v1/responses") do |env|
+        if environment == "production"
+          assert_equal "bedrock-mantle.us-west-2.api.aws", env.url.host
+          assert_match %r{/us-west-2/bedrock-mantle/aws4_request}, env.request_headers.fetch("Authorization")
+        else
+          assert_equal "api.openai.com", env.url.host
+          assert_equal "Bearer fixture-openai-key", env.request_headers.fetch("Authorization")
+        end
         request = JSON.parse(env.body)
         requests << request
-        assert_equal RubyLLM.config.default_model, request.fetch("model")
+        assert_equal Chats::Models::ANSWER, request.fetch("model")
         assert_equal "json_schema", request.dig("text", "format", "type")
         assert_equal true, request.dig("text", "format", "strict")
         assert_equal true, request.fetch("stream")
@@ -34,8 +40,8 @@ class Chats::RequiredToolTest < ActiveSupport::TestCase
       end
     end
 
-    with_openai_stubs(stubs) do
-      chat = users(:curator).chats.create!(model: RubyLLM.config.default_model)
+    with_llm_stubs(stubs, environment: environment) do
+      chat = users(:curator).chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER)
       configure_chat(chat)
       response = chat.ask("How do I curate?") { |_chunk| }
       assert_equal "The curation answer [1](https://docs.civicdb.org/)", response.parsed.fetch("answer_text")
@@ -59,11 +65,12 @@ class Chats::RequiredToolTest < ActiveSupport::TestCase
       assert_equal 3, requests.size
     end
   end
+  end
 
   private
 
   def configure_chat(chat)
-    chat.with_model(RubyLLM.config.default_model)
+    chat.with_model(Chats::Models::ANSWER, provider: Chats::Models::PROVIDER, protocol: Chats::Models::PROTOCOL)
       .with_tools(DocumentationTool)
       .with_tool_options(choice: :required, concurrency: true)
       .with_schema(Chats::ChatResponseSchema)

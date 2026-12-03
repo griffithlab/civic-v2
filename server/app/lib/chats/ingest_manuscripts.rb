@@ -32,8 +32,10 @@ module Chats
       title = if reader.info[:Title].present?
         reader.info[:Title]
       else
-        chat = RubyLLM.chat.with_schema(Chats::ManuscriptSchema)
-        resp = chat.ask(Chats::Constants::PDF_INSTRUCTIONS, with: file_path)
+        chat = RubyLLM.chat(model: Chats::Models::METADATA, provider: Chats::Models::PROVIDER, protocol: Chats::Models::PROTOCOL)
+          .with_schema(Chats::ManuscriptSchema)
+        text = reader.pages.map(&:text).join("\n\n")
+        resp = chat.ask("#{Chats::Constants::PDF_INSTRUCTIONS}\n\n#{text}")
         resp.parsed["title"]
       end
 

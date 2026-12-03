@@ -1,22 +1,42 @@
 require "faraday/adapter/test"
 
 module ChatsLlmHelpers
+  def with_chat_models(environment)
+    # Evaluate the real environment choices without changing Rails.env or
+    # duplicating application model IDs in fixtures. Tool threads share this scope.
+    scope = Module.new
+    scope.const_set(:Rails, Struct.new(:env).new(ActiveSupport::EnvironmentInquirer.new(environment)))
+    path = Rails.root.join("app/lib/chats/models.rb")
+    scope.module_eval(path.read, path.to_s)
+    stub_const(Chats, :Models, scope::Chats::Models) { yield }
+  end
+
+  def with_bedrock_stubs(stubs)
+    with_llm_stubs(stubs, environment: "production") { yield }
+  end
+
   def with_openai_stubs(stubs)
-    attributes = %i[faraday_adapter openai_api_key max_retries]
+    with_llm_stubs(stubs, environment: "development") { yield }
+  end
+
+  def with_llm_stubs(stubs, environment:)
+    attributes = %i[faraday_adapter bedrock_credential_provider bedrock_region bedrock_mantle_api_base openai_api_key]
     previous = attributes.to_h { |name| [ name, RubyLLM.config.public_send(name) ] }
     RubyLLM.config.faraday_adapter = Class.new(Faraday::Adapter::Test) do
       define_method(:initialize) { |app, **options| super(app, stubs, **options, &nil) }
     end
+    RubyLLM.config.bedrock_credential_provider = Aws::Credentials.new("TESTKEY", "test-secret", "test-session")
+    RubyLLM.config.bedrock_region = "us-west-2"
+    RubyLLM.config.bedrock_mantle_api_base = "https://bedrock-mantle.us-west-2.api.aws/openai"
     RubyLLM.config.openai_api_key = "fixture-openai-key"
-    RubyLLM.config.max_retries = 0
     RubyLLM.models.load_from_json
-    yield
+    with_chat_models(environment) { yield }
     stubs.verify_stubbed_calls
   ensure
     previous.each { |name, value| RubyLLM.config.public_send("#{name}=", value) }
   end
 
-  def responses_response(output:, model: RubyLLM.config.default_model)
+  def responses_response(output:, model: Chats::Models::ANSWER)
     [ 200, { "Content-Type" => "application/json" }, {
       id: "fixture-response", model: model, status: "completed", output: output,
       usage: { input_tokens: 100, output_tokens: 30, input_tokens_details: { cached_tokens: 20 }, output_tokens_details: { reasoning_tokens: 10 } }

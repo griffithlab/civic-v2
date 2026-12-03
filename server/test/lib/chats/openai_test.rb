@@ -1,5 +1,4 @@
 require "test_helper"
-require "tmpdir"
 require_relative "../../support/chats_llm_helpers"
 
 class Chats::OpenaiTest < ActiveSupport::TestCase
@@ -21,7 +20,7 @@ class Chats::OpenaiTest < ActiveSupport::TestCase
     end
     stubs.post("/v1/responses") do |env|
       assert_openai(env)
-      refute JSON.parse(env.body).key?("tool_choice")
+      assert_equal "required", JSON.parse(env.body).fetch("tool_choice")
       responses_stream_response(env, output: [ { type: "function_call", call_id: "search", name: Chats::SearchDocs.new.name,
         arguments: { query: "curation" }.to_json } ])
     end
@@ -33,13 +32,13 @@ class Chats::OpenaiTest < ActiveSupport::TestCase
     end
     stubs.post("/v1/responses") do |env|
       assert_openai(env)
-      assert_equal "gpt-4o-mini", JSON.parse(env.body).fetch("model")
-      responses_response(output: answer_output("Curation guidance"), model: "gpt-4o-mini")
+      assert_equal Chats::Models::TITLE, JSON.parse(env.body).fetch("model")
+      responses_response(output: answer_output("Curation guidance"), model: Chats::Models::TITLE)
     end
     with_openai_stubs(stubs) do
       Chats::Document.create!(title: "Guide", content: "Curation guidance.", content_hash: "fixture",
         location: "guide.html", document_source: :read_the_docs, embedding: RubyLLM.embed("Curation guidance.").vectors)
-      chat = users(:curator).chats.create!(model: RubyLLM.config.default_model)
+      chat = users(:curator).chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER)
       question = chat.messages.create!(role: :user, content: "How do I curate?")
       Chats::ChatResponseJob.perform_now(chat.id)
       assert_nil chat.reload.response_error
@@ -58,19 +57,16 @@ class Chats::OpenaiTest < ActiveSupport::TestCase
     stubs.post("/v1/responses") do |env|
       assert_openai(env)
       request = JSON.parse(env.body)
-      assert_equal RubyLLM.config.default_model, request.fetch("model")
+      assert_equal Chats::Models::METADATA, request.fetch("model")
       assert_equal "json_schema", request.dig("text", "format", "type")
-      responses_response(output: answer_output({ title: "Publication" }.to_json), model: RubyLLM.config.default_model)
+      assert_includes request.fetch("input").to_json, "Publication text."
+      refute_includes request.fetch("input").to_json, "input_file"
+      responses_response(output: answer_output({ title: "Publication" }.to_json), model: Chats::Models::METADATA)
     end
     stubs.post("/v1/embeddings") { |env| assert_openai(env); embedding_response }
     stub_const(PDF, :Reader, reader_class) do
       with_openai_stubs(stubs) do
-        result = nil
-        Dir.mktmpdir do |directory|
-          path = File.join(directory, "fixture.pdf")
-          File.write(path, "%PDF-1.4 fixture")
-          result = Chats::IngestManuscripts.process_pdf(path)
-        end
+        result = Chats::IngestManuscripts.process_pdf("fixture.pdf")
         assert_equal "Publication", result.fetch(:title)
         assert_equal "Publication text.", result.fetch(:text)
         assert_equal 3072, result.fetch(:embedding).size

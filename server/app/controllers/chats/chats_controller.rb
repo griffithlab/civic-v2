@@ -9,13 +9,12 @@ module Chats
     def new
       @chat = Chats::Chat.new
       @chat_type = params[:chat_type] || "curation"
-      @selected_model = params[:model]
     end
 
     def create
       return unless prompt.present?
 
-      @chat = current_user.chats.create!(model: selected_model, chat_type: chat_type)
+      @chat = current_user.chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER, chat_type: chat_type)
       @chat.messages.create!(role: :user, content: prompt)
       response_job_class.perform_later(@chat.id)
       Chats::ChatNameJob.perform_later(@chat.id, prompt)
@@ -62,10 +61,6 @@ module Chats
 
     def chat_params
       params.require(:chat).permit(:name)
-    end
-
-    def selected_model
-      params[:chat][:model].presence
     end
 
     def prompt
