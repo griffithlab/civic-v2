@@ -5,7 +5,17 @@ module Chats
     def perform(chat_id, message_id = nil)
       return unless message_id
 
-      perform_response(chat_id, message_id)
+      Chat.connection_pool.with_connection do |connection|
+        # Reserve negative advisory-lock keys for chat responses. Keep the same
+        # session through cleanup without holding a transaction across API calls.
+        lock_id = -Integer(chat_id)
+        connection.execute("SELECT pg_advisory_lock(#{lock_id})")
+        begin
+          perform_response(chat_id, message_id)
+        ensure
+          connection.execute("SELECT pg_advisory_unlock(#{lock_id})")
+        end
+      end
     end
 
     def valid_answer?(response)
@@ -15,6 +25,7 @@ module Chats
     private
 
     def perform_response(chat_id, message_id)
+      # A waiting delivery must read the state left by the previous job.
       chat = Chat.active.find_by(id: chat_id)
       # A system row or abandoned placeholder must not hide an unanswered question.
       return unless chat && chat.pending_response_message&.id == message_id
