@@ -18,13 +18,71 @@ class Chats::RateLimitControllerTest < ActionDispatch::IntegrationTest
     Constants.const_set(:API_HMAC_KEY, @previous_api_hmac_key)
   end
 
+  test "blocks new chat creation when the user is over the limit" do
+    with_chat_rate_limit(period: 1.week, limit_usd: 0) do
+      assert_no_enqueued_jobs do
+        assert_no_difference -> { Chats::Chat.count } do
+          assert_no_difference -> { Chats::Message.count } do
+            post chats_root_path,
+              params: { chat: { prompt: "hello\nsecond line", chat_type: "curation" } },
+              headers: authorization_headers
+          end
+        end
+      end
+    end
+
+    assert_response :too_many_requests
+    assert_match(/reached the chat usage limit/, response.body)
+    assert_select "textarea[name='chat[prompt]'][data-controller='autosize']", text: "hello\nsecond line"
+  end
+
+  test "blocks existing chat message creation when the user is over the limit" do
+    chat = @user.chats.create!(chat_type: "curation", model: create_model)
+
+    with_chat_rate_limit(period: 1.week, limit_usd: 0) do
+      assert_no_enqueued_jobs do
+        assert_no_difference -> { Chats::Message.count } do
+          post chats_chat_messages_path(chat),
+            params: { message: { content: "hello" } },
+            headers: authorization_headers
+        end
+      end
+    end
+
+    assert_response :too_many_requests
+    assert_match(/reached the chat usage limit/, response.body)
+    assert_select "textarea[name='message[content]']", text: "hello"
+  end
+
+  test "Turbo rejection retains the follow-up and does not enqueue work" do
+    chat = @user.chats.create!(chat_type: "curation", model: create_model)
+
+    with_chat_rate_limit(period: 1.week, limit_usd: 0) do
+      assert_no_enqueued_jobs do
+        assert_no_difference -> { Chats::Message.count } do
+          post chats_chat_messages_path(chat),
+            params: { message: { content: "Keep this question\nand this line" } },
+            headers: authorization_headers.merge("Accept" => "text/vnd.turbo-stream.html")
+        end
+      end
+    end
+
+    assert_response :too_many_requests
+    assert_select "turbo-stream[action='replace'][target='new_message']" do
+      assert_select "template textarea[name='message[content]'][data-controller='autosize']", text: "Keep this question\nand this line"
+    end
+    assert_no_match(/typing_placeholder/, response.body)
+  end
+
   test "allowed curation and MCP chats enqueue the correct response job" do
     { "curation" => Chats::ChatResponseJob, "mcp" => Chats::McpChatResponseJob }.each do |type, job_class|
       clear_enqueued_jobs
-      assert_difference -> { @user.chats.count }, 1 do
-        post chats_root_path,
-          params: { chat: { prompt: "A #{type} question", chat_type: type } },
-          headers: authorization_headers
+      with_chat_rate_limit(period: 1.week, limit_usd: 10) do
+        assert_difference -> { @user.chats.count }, 1 do
+          post chats_root_path,
+            params: { chat: { prompt: "A #{type} question", chat_type: type } },
+            headers: authorization_headers
+        end
       end
 
       chat = @user.chats.order(:id).last
@@ -38,11 +96,13 @@ class Chats::RateLimitControllerTest < ActionDispatch::IntegrationTest
   test "allowed follow-ups enqueue one response without renaming" do
     chat = @user.chats.create!(chat_type: "mcp", model: create_model)
 
-    assert_enqueued_jobs 1, only: Chats::McpChatResponseJob do
-      assert_difference -> { chat.messages.count }, 1 do
-        post chats_chat_messages_path(chat),
-          params: { message: { content: "Follow up" } },
-          headers: authorization_headers.merge("Accept" => "text/vnd.turbo-stream.html")
+    with_chat_rate_limit(period: 1.week, limit_usd: 10) do
+      assert_enqueued_jobs 1, only: Chats::McpChatResponseJob do
+        assert_difference -> { chat.messages.count }, 1 do
+          post chats_chat_messages_path(chat),
+            params: { message: { content: "Follow up" } },
+            headers: authorization_headers.merge("Accept" => "text/vnd.turbo-stream.html")
+        end
       end
     end
 
@@ -106,6 +166,33 @@ class Chats::RateLimitControllerTest < ActionDispatch::IntegrationTest
     assert_equal 2, chat.messages.where(role: :user).count
   end
 
+  test "exempt users can start a chat when the limit is zero" do
+    @user.update!(chat_rate_limit_exempt: true)
+
+    with_chat_rate_limit(period: 1.week, limit_usd: 0) do
+      assert_difference -> { @user.chats.count }, 1 do
+        post chats_root_path,
+          params: { chat: { prompt: "Allowed", chat_type: "curation" } },
+          headers: authorization_headers
+      end
+    end
+
+    assert_response :redirect
+  end
+
+  test "chat parameters cannot grant a quota exemption" do
+    with_chat_rate_limit(period: 1.week, limit_usd: 0) do
+      assert_no_enqueued_jobs do
+        post chats_root_path,
+          params: { chat: { prompt: "Bypass", chat_rate_limit_exempt: true } },
+          headers: authorization_headers
+      end
+    end
+
+    assert_response :too_many_requests
+    refute @user.reload.chat_rate_limit_exempt?
+  end
+
   test "submitted model and provider values cannot change the configured model" do
     post chats_root_path,
       params: { model: "arbitrary", chat: { prompt: "Hello", model: "arbitrary", provider: "bedrock" } },
@@ -121,6 +208,19 @@ class Chats::RateLimitControllerTest < ActionDispatch::IntegrationTest
 
   def authorization_headers
     { "Authorization" => "Bearer #{@api_key.token}" }
+  end
+
+  def with_chat_rate_limit(period:, limit_usd:)
+    config = Rails.application.config.x.chat_rate_limit
+    previous_period = config.period
+    previous_limit_usd = config.limit_usd
+
+    config.period = period
+    config.limit_usd = limit_usd
+    yield
+  ensure
+    config.period = previous_period
+    config.limit_usd = previous_limit_usd
   end
 
   def create_model

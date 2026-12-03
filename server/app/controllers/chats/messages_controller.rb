@@ -5,6 +5,9 @@ module Chats
     def create
       return unless content.present?
 
+      decision = Chats::RateLimit.check(current_user)
+      return render_message_error(decision.message, status: :too_many_requests) if decision.exceeded?
+
       pending = @chat.with_lock do
         if @chat.response_pending?
           true

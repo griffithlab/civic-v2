@@ -20,6 +20,9 @@ module Chats
       return unless chat && chat.pending_response_message&.id == message_id
 
       begin
+        decision = RateLimit.check(chat.user)
+        raise Stopped, decision.message if decision.exceeded?
+
         # A worker can stop between creating an empty placeholder and filling it.
         # Keep all messages with tools, attachments or recorded usage.
         chat.messages.where(role: :assistant, finish_reason: nil, content: [ nil, "" ])
@@ -30,6 +33,8 @@ module Chats
           .with_tool_options(choice: :required, concurrency: true)
           .before_request do
             raise RubyLLM::CancelledError, "Chat deleted" if Chat.where(id: chat.id, deleted: true).exists?
+            decision = RateLimit.check(chat.user)
+            raise Stopped, decision.message if decision.exceeded?
           end
 
         response = answer(chat)

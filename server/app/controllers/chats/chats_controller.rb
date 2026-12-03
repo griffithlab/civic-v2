@@ -14,6 +14,9 @@ module Chats
     def create
       return unless prompt.present?
 
+      decision = Chats::RateLimit.check(current_user)
+      return render_rate_limited_new_chat(decision) if decision.exceeded?
+
       @chat = current_user.chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER, chat_type: chat_type)
       message = @chat.messages.create!(role: :user, content: prompt)
       enqueue_name if @chat.enqueue_response(message)
@@ -75,6 +78,14 @@ module Chats
     def chat_type
       type = params.dig(:chat, :chat_type)
       type.in?(Chats::Chat::CHAT_TYPES) ? type : "curation"
+    end
+
+    def render_rate_limited_new_chat(decision)
+      @chat = Chats::Chat.new
+      @chat.errors.add(:base, decision.message)
+      @chat_type = chat_type
+
+      render :new, status: :too_many_requests
     end
   end
 end

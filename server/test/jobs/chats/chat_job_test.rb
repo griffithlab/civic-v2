@@ -40,6 +40,49 @@ class Chats::ChatJobTest < ActiveSupport::TestCase
     end
   end
 
+  test "worker rechecks spending when a queued question starts" do
+    @chat.ruby_llm_usages.create!(operation: "chat", provider: "bedrock", model: Chats::Models::ANSWER, status: "succeeded", total_cost: 10)
+    with_bedrock_stubs(Faraday::Adapter::Test::Stubs.new) do
+      Chats::ChatResponseJob.perform_now(@chat.id, @message.id)
+    end
+    assert_match(/usage limit/, @chat.reload.response_error)
+    html = ApplicationController.render(partial: "chats/chats/response_status", locals: { chat: @chat })
+    assert_includes html, "usage limit"
+    refute_includes html, "typing_placeholder"
+  end
+
+  %w[development production].each do |environment|
+    test "#{environment} stops before the next model request when a tool round exhausts the allowance" do
+      @chat.ruby_llm_usages.create!(operation: "chat", provider: "bedrock", model: Chats::Models::ANSWER,
+        status: "succeeded", total_cost: BigDecimal("9.999999"))
+      assert Chats::RateLimit.check(@chat.user).allowed?
+      tool = DocumentationTool.new
+      requests = 0
+      stubs = Faraday::Adapter::Test::Stubs.new
+      path = environment == "production" ? "/openai/v1/responses" : "/v1/responses"
+      stubs.post(path) do |env|
+        requests += 1
+        assert_equal 1, requests, "The final answer must not make another model request after exhausting the allowance"
+        responses_stream_response(env, output: [
+          { type: "function_call", call_id: "budget-tool", name: tool.name, arguments: { query: "documentation" }.to_json },
+        ])
+      end
+      stub_const(Chats, :SearchDocs, tool) do
+        with_llm_stubs(stubs, environment: environment) do
+          Chats::ChatResponseJob.perform_now(@chat.id, @message.id)
+        end
+      end
+
+      assert_equal 1, requests
+      assert_equal 1, @chat.messages.where(role: :tool).count
+      assert_equal 2, @chat.ruby_llm_usages.count
+      assert_operator Chats::RateLimit.check(@chat.user).used_usd, :>=, 10
+      assert_match(/usage limit/, @chat.reload.response_error)
+      refute @chat.response_pending?
+      refute @chat.messages.where(role: :assistant).where.missing(:ruby_llm_tool_calls).exists?
+    end
+  end
+
   test "redelivery resumes after persisted instructions and an abandoned empty placeholder" do
     @chat.messages.create!(role: :system, content: "Existing instructions")
     placeholder = @chat.messages.create!(role: :assistant, content: "")
@@ -131,6 +174,7 @@ class Chats::ChatJobTest < ActiveSupport::TestCase
       assert_match(/could not be completed/, @chat.reload.response_error)
       assert_equal 1, requests
       assert_equal "failed", @chat.ruby_llm_usages.sole.status
+      assert Chats::RateLimit.check(@chat.user).exceeded?
     end
   end
 
@@ -145,6 +189,7 @@ class Chats::ChatJobTest < ActiveSupport::TestCase
       assert @chat.reload.deleted?
       assert @chat.ruby_llm_usages.exists?
       assert @chat.cost.total.positive?
+      assert Chats::RateLimit.check(@chat.user).used_usd.positive?
     end
   end
 end
