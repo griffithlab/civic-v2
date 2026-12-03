@@ -134,8 +134,5 @@ gem "pdf-reader", "~> 2.15"
 gem "turbo-rails"
 gem "stimulus-rails"
 
-gem "mcp", "1.5.1"
-# Required by the SDK transport for SSE responses.
-gem "event_stream_parser", "~> 1.0"
 gem "rails-schema"
 gem "aws-sdk-core", "~> 3.0"

@@ -6,12 +6,8 @@ class Chats::McpChatResponseJobTest < ActiveSupport::TestCase
   include ChatsLlmHelpers
   include ChatsMcpHelpers
 
-  def with_llm_stubs(stubs, environment:)
-    with_civic_mcp_stubs(stubs) { super { yield } }
-  end
-
   %w[development production].each do |environment|
-    test "#{environment} reattaches SDK MCP and replays old and new parallel tool results" do
+    test "#{environment} reattaches native MCP and replays old and new parallel tool results" do
       stubs = Faraday::Adapter::Test::Stubs.new
       barrier = Concurrent::CyclicBarrier.new(2)
       state = stub_civic_mcp(stubs) do |arguments|
@@ -35,7 +31,7 @@ class Chats::McpChatResponseJobTest < ActiveSupport::TestCase
           else
             results = request.fetch("input").select { |item| item["type"] == "function_call_output" }
             assert_equal %w[legacy lookup-BRAF lookup-KRAS], results.map { |item| item.fetch("call_id") }.sort
-            assert results.any? { |item| JSON.parse(item["output"]).dig("content", 0, "text") == "CIViC BRAF" }
+            assert results.any? { |item| item["output"] == "CIViC BRAF" }
             assert_nil request["tool_choice"] if index == 1
             answer_output("**CIViC** answer")
           end
