@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_16_213724) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_16_215000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -319,7 +319,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_16_213724) do
     t.text "content", null: false
     t.text "content_hash", null: false
     t.integer "document_source", null: false
-    t.vector "embedding", null: false
+    t.vector "embedding", limit: 1024
     t.text "location", null: false
     t.text "title", null: false
   end

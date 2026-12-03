@@ -18,7 +18,7 @@ module Chats
     DOC
 
     PDF_INSTRUCTIONS = <<~DOC
-      Attached is a PDF of an academic paper. Please extract the title of the manuscript.
+      Extract the manuscript title from the following text of an academic paper.
     DOC
 
     PUBLICATION_URL_PREFIX = "https://pubmed.ncbi.nlm.nih.gov/"

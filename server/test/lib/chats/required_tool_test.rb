@@ -67,6 +67,17 @@ class Chats::RequiredToolTest < ActiveSupport::TestCase
   end
   end
 
+  test "Titan query embeddings use Bedrock InvokeModel and the fixed normalized contract" do
+    stubs = Faraday::Adapter::Test::Stubs.new
+    stubs.post("/model/amazon.titan-embed-text-v2:0/invoke") do |env|
+      assert_equal "bedrock-runtime.us-west-2.amazonaws.com", env.url.host
+      assert_match %r{/us-west-2/bedrock/aws4_request}, env.request_headers.fetch("Authorization")
+      assert_equal({ "inputText" => "query", "dimensions" => 1024, "normalize" => true }, JSON.parse(env.body))
+      [ 200, { "Content-Type" => "application/json" }, { embedding: [ 1.0 ] + Array.new(1023, 0.0), inputTextTokenCount: 2 }.to_json ]
+    end
+    with_bedrock_stubs(stubs) { assert_equal 1024, Chats::Embeddings.embed("query").size }
+  end
+
   private
 
   def configure_chat(chat)

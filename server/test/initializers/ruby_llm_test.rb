@@ -13,6 +13,7 @@ class RubyLlmInitializerTest < ActiveSupport::TestCase
         def self.reloader = self
         def self.to_prepare = yield
         def self.credentials
+          raise "AWS environments must not read an OpenAI credential" if env.staging? || env.production?
           { openai_api_key: "fixture-credential-key" }
         end
       end
@@ -42,10 +43,10 @@ class RubyLlmInitializerTest < ActiveSupport::TestCase
         assert_equal "bedrock", config.fetch("provider")
         assert_equal "openai.gpt-5.6-terra", config.fetch("model")
         assert_equal "openai.gpt-5.6-luna", config.fetch("title")
-        assert_equal "text-embedding-3-large", config.fetch("embedding")
+        assert_equal "amazon.titan-embed-text-v2:0", config.fetch("embedding")
         assert_equal "mantle_responses", config.fetch("protocol")
         assert_equal "BedrockCredentials", config.fetch("aws")
-        assert_equal "fixture-credential-key", config.fetch("key")
+        assert_nil config.fetch("key")
         assert_equal "https://bedrock-mantle.us-west-2.api.aws/openai", config.fetch("mantle")
       else
         assert_equal "openai", config.fetch("provider")
@@ -62,12 +63,11 @@ class RubyLlmInitializerTest < ActiveSupport::TestCase
     assert status.success?, error
     assert_equal "fixture-env-key", JSON.parse(output).fetch("key")
 
-    # The production embedding credential stays on its existing path until commit 4.
     output, error, status = Open3.capture3({ "CIVIC_OPENAI_API_KEY" => "ignored-chat-key", "OPENAI_API_KEY" => "fixture-env-key", "AWS_REGION" => "us-east-1" },
       RbConfig.ruby, "-rbundler/setup", "-e", script, "production", chdir: Rails.root.to_s)
     assert status.success?, error
     config = JSON.parse(output)
-    assert_equal "fixture-env-key", config.fetch("key")
+    assert_nil config.fetch("key")
     assert_equal "https://bedrock-mantle.us-east-1.api.aws/openai", config.fetch("mantle")
   end
 

@@ -28,25 +28,21 @@ module Chats
 
     def self.process_pdf(file_path)
       reader = PDF::Reader.new(file_path)
+      pages = reader.pages.map(&:text).reject(&:blank?)
+      raise ArgumentError, "PDF has no extractable text" if pages.empty?
 
       title = if reader.info[:Title].present?
         reader.info[:Title]
       else
         chat = RubyLLM.chat(model: Chats::Models::METADATA, provider: Chats::Models::PROVIDER, protocol: Chats::Models::PROTOCOL)
           .with_schema(Chats::ManuscriptSchema)
-        text = reader.pages.map(&:text).join("\n\n")
+        text = pages.join("\n\n")
         resp = chat.ask("#{Chats::Constants::PDF_INSTRUCTIONS}\n\n#{text}")
         resp.parsed["title"]
       end
 
-      full_text = []
-
-      embeddings = reader.pages.map do |page|
-        text = page.text.squish
-        full_text << text
-        response = RubyLLM.embed(text)
-        response.vectors
-      end
+      full_text = pages.map(&:squish)
+      embeddings = full_text.map { |text| Chats::Embeddings.embed(text) }
 
       # create an average embedding for the whole document
       avg = embeddings.transpose.map do |dimension_values|

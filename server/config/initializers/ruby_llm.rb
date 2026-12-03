@@ -18,8 +18,6 @@ end
 
 if Rails.env.staging? || Rails.env.production?
   RubyLLM.configure do |config|
-    # Embeddings continue to use OpenAI until the document migration.
-    config.openai_api_key = ENV["OPENAI_API_KEY"] || Rails.application.credentials.dig(:openai_api_key)
     config.bedrock_credential_provider = BedrockCredentials.new
     config.bedrock_region = ENV.fetch("AWS_REGION", "us-west-2")
     config.bedrock_mantle_api_base = "https://bedrock-mantle.#{config.bedrock_region}.api.aws/openai"
@@ -33,7 +31,7 @@ end
 Rails.application.reloader.to_prepare do
   RubyLLM.configure do |config|
     config.default_model = Chats::Models::ANSWER
-    config.default_embedding_model = "text-embedding-3-large"
+    config.default_embedding_model = Chats::Models::EMBEDDING
     config.max_retries = 0
   end
 end

@@ -6,11 +6,13 @@ module Chats
       PROTOCOL = :mantle_responses
       ANSWER = "openai.gpt-5.6-terra"
       TITLE = "openai.gpt-5.6-luna"
+      EMBEDDING = "amazon.titan-embed-text-v2:0"
     else
       PROVIDER = :openai
       PROTOCOL = nil
       ANSWER = "gpt-5.6-terra"
       TITLE = "gpt-5.6-luna"
+      EMBEDDING = "text-embedding-3-large"
     end
     METADATA = TITLE
   end

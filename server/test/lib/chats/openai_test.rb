@@ -6,13 +6,13 @@ class Chats::OpenaiTest < ActiveSupport::TestCase
 
   test "development curation retrieves its OpenAI corpus and records the answer and title" do
     stubs = Faraday::Adapter::Test::Stubs.new
-    vector = [ 1.0 ] + Array.new(3071, 0.0)
+    vector = [ 1.0 ] + Array.new(1023, 0.0)
     2.times do |index|
       stubs.post("/v1/embeddings") do |env|
         assert_openai(env)
         request = JSON.parse(env.body)
         assert_equal "text-embedding-3-large", request.fetch("model")
-        refute request.key?("dimensions")
+        assert_equal 1024, request.fetch("dimensions")
         refute request.key?("normalize")
         assert_equal(index.zero? ? "Curation guidance." : "curation", request.fetch("input"))
         embedding_response(vector)
@@ -37,7 +37,7 @@ class Chats::OpenaiTest < ActiveSupport::TestCase
     end
     with_openai_stubs(stubs) do
       Chats::Document.create!(title: "Guide", content: "Curation guidance.", content_hash: "fixture",
-        location: "guide.html", document_source: :read_the_docs, embedding: RubyLLM.embed("Curation guidance.").vectors)
+        location: "guide.html", document_source: :read_the_docs, embedding: Chats::Embeddings.embed("Curation guidance."))
       chat = users(:curator).chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER)
       question = chat.messages.create!(role: :user, content: "How do I curate?")
       Chats::ChatResponseJob.perform_now(chat.id)
@@ -69,9 +69,40 @@ class Chats::OpenaiTest < ActiveSupport::TestCase
         result = Chats::IngestManuscripts.process_pdf("fixture.pdf")
         assert_equal "Publication", result.fetch(:title)
         assert_equal "Publication text.", result.fetch(:text)
-        assert_equal 3072, result.fetch(:embedding).size
+        assert_equal 1024, result.fetch(:embedding).size
       end
     end
+  end
+
+  test "OpenAI length errors split the full input and other errors propagate without retry" do
+    text = "guidance\n" * 7000
+    inputs = []
+    stubs = Faraday::Adapter::Test::Stubs.new
+    stubs.post("/v1/embeddings") do |env|
+      inputs << JSON.parse(env.body).fetch("input")
+      [ 400, { "Content-Type" => "application/json" }, { error: { message: "This model's maximum context length is 8192 tokens, however you requested 9000 tokens", type: "invalid_request_error", code: nil } }.to_json ]
+    end
+    2.times do
+      stubs.post("/v1/embeddings") do |env|
+        inputs << JSON.parse(env.body).fetch("input")
+        embedding_response
+      end
+    end
+    with_openai_stubs(stubs) { assert_equal 1024, Chats::Embeddings.embed(text).size }
+    assert_equal text, inputs.first # No Titan-specific 50,000-character pre-split.
+    assert_equal text, inputs.drop(1).join
+    assert_equal 3, inputs.size
+
+    requests = 0
+    stubs = Faraday::Adapter::Test::Stubs.new
+    stubs.post("/v1/embeddings") do
+      requests += 1
+      [ 401, { "Content-Type" => "application/json" }, { error: { message: "Invalid API key" } }.to_json ]
+    end
+    with_openai_stubs(stubs) do
+      assert_raises(RubyLLM::UnauthorizedError) { Chats::Embeddings.embed(text) }
+    end
+    assert_equal 1, requests
   end
 
   private
@@ -81,7 +112,7 @@ class Chats::OpenaiTest < ActiveSupport::TestCase
     assert_equal "Bearer fixture-openai-key", env.request_headers.fetch("Authorization")
   end
 
-  def embedding_response(vector = [ 1.0 ] + Array.new(3071, 0.0))
+  def embedding_response(vector = [ 1.0 ] + Array.new(1023, 0.0))
     [ 200, { "Content-Type" => "application/json" }, { data: [ { embedding: vector, index: 0 } ],
       model: "text-embedding-3-large", usage: { prompt_tokens: 2, total_tokens: 2 } }.to_json ]
   end
