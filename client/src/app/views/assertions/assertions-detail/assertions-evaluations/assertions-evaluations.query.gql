@@ -3,6 +3,8 @@ query AssertionCodes($assertionId: Int!) {
     specificationsWithEvaluations {
       ...SpecificationWithEvaluationsFields
     }
+    assertionType
+    significance
   }
 }
 
@@ -13,6 +15,8 @@ fragment SpecificationWithEvaluationsFields on SpecificationWithEvaluations {
   evaluations {
     ...SpecificationEvaluationFields
   }
+  totalPoints
+  predictedSignificance
 }
 
 fragment SpecificationFields on Specification {

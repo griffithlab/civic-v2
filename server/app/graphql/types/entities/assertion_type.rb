@@ -42,6 +42,7 @@ module Types::Entities
     field :latest_specification, Types::Entities::SpecificationType, null: true
     field :specification_evaluations, [ Types::Entities::SpecificationEvaluationType ], null: false
     field :latest_specification_evaluations, [ Types::Entities::SpecificationEvaluationType ], null: false
+    field :latest_specification_with_evaluations, Types::Entities::SpecificationWithEvaluationsType, null: true
     field :specifications_with_evaluations, [ Types::Entities::SpecificationWithEvaluationsType ], null: false
 
     def disease
@@ -73,14 +74,36 @@ module Types::Entities
       Loaders::AssociationLoader.for(Assertion, :specification_evaluations).load(object)
     end
 
+    def latest_specification_with_evaluations
+      latest_specification.then do |spec|
+        if spec
+          latest_specification_evaluations.then do |se|
+            pts = total_points(evaluations: se, evaluation_method: spec.evaluation_method)
+            sig = predicted_significance(total_points: pts, clinical_significances: spec.clinical_significances, evaluation_method: spec.evaluation_method)
+            {
+              specification: spec,
+              evaluations: se,
+              total_points: pts,
+              predicted_significance: sig,
+            }
+          end
+        end
+      end
+    end
+
     def specifications_with_evaluations
       specifications.then do |specs|
         specification_evaluations.then do |se|
           grouped = se.group_by { |s| s.specification_criterion.specification_id }
           specs_with_evals = specs.map do |spec|
+            evaluations = grouped[spec.id]
+            pts = total_points(evaluations: evaluations, evaluation_method: spec.evaluation_method)
+            sig = predicted_significance(total_points: pts, clinical_significances: spec.clinical_significances, evaluation_method: spec.evaluation_method)
             {
               specification: spec,
               evaluations: grouped[spec.id],
+              total_points: pts,
+              predicted_significance: sig,
               created_at: grouped[spec.id].first.created_at,
             }
           end
@@ -205,6 +228,41 @@ module Types::Entities
       latest_specification_evaluations.then do |latest_evals|
         latest_specification.then do |latest_spec|
           latest_evals.select { |e| e.evaluation == "met" && latest_spec.specification_type == code_type }
+        end
+      end
+    end
+
+    def total_points(evaluations:, evaluation_method:)
+      if evaluation_method == 'all_strength'
+        total = 0
+        evaluations.each do |evaluation|
+          if evaluation.evaluation == "met"
+            criterion = evaluation.specification_criterion
+            total += criterion.point_value
+            if evaluation.modifier
+              adjustment = criterion.modifiers[evaluation.modifier]
+              total += adjustment
+            end
+          end
+        end
+        return total
+      end
+    end
+
+    def predicted_significance(total_points:, clinical_significances:, evaluation_method:)
+      if evaluation_method == 'all_strength'
+        if clinical_significances
+          if clinical_significances.include?(total_points.to_s)
+            return clinical_significances[total_points.to_s]
+          end
+          largest_clinical_significance = Array(clinical_significances).reduce{|max, current| current.first.to_i > max.first.to_i ? current : max}
+          if points > largest_clinical_significance.first.to_i
+            return largest_clinical_significance.second
+          end
+          smallest_clinical_significance = clinical_significances.reduce{|min, current| current.first.to_i < min.first.to_i ? current : min}
+          if points < smallest_clinical_significance.first.to_i
+            return smallest_clinical_significance.second
+          end
         end
       end
     end

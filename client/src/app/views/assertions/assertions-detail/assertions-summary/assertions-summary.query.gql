@@ -52,11 +52,8 @@ fragment AssertionSummaryFields on Assertion {
     link
   }
   therapyInteractionType
-  latestSpecification {
-    ...SpecificationFields
-  }
-  latestSpecificationEvaluations {
-    ...SpecificationEvaluationFields
+  latestSpecificationWithEvaluations {
+    ...SpecificationWithEvaluationsFields
   }
   specifications {
     id

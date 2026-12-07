@@ -31,17 +31,19 @@
       @if (stepField) {
         <p>
           {{ stepField.props?.stepLabel }}
-          <span
-            nz-typography
-            nzType="secondary">
-            <i>- {{ stepField.props?.infoString }}</i>
-          </span>
+          @if (stepField.props?.infoString) {
+            <span
+              nz-typography
+              nzType="secondary">
+              <i>- {{ stepField.props?.infoString }}</i>
+            </span>
+          }
         </p>
         @for (subField of stepField.fieldGroup; track subField.key) {
           <nz-col nzSpan="24">
             <formly-field [field]="subField"></formly-field>
           </nz-col>
-          @if (!$last) {
+          @if (!$last && stepField.props?.mutuallyExclusive) {
             <nz-divider nzText="OR" nzSize="small"></nz-divider>
           }
         }

@@ -74,7 +74,11 @@
           </nz-descriptions>
         </nz-col>
 
-        @if (assertion.latestSpecification) {
+        @let latestSpecification = assertion.latestSpecificationWithEvaluations?.specification; 
+        @let latestEvaluations = assertion.latestSpecificationWithEvaluations?.evaluations;
+        @let points = assertion.latestSpecificationWithEvaluations?.totalPoints;
+        @let predictedSignificance = assertion.latestSpecificationWithEvaluations?.predictedSignificance;
+        @if (latestSpecification && latestEvaluations) {
 
         <nz-col [nzSpan]="24">
           <nz-descriptions
@@ -84,8 +88,8 @@
             <!-- Specification Codes -->
             <nz-descriptions-item [nzTitle]="codesTitle">
               <ng-template #codesTitle>
-                Latest Evaluation: {{ assertion.latestSpecification.name }} (v{{assertion.latestSpecification.version}})
-                @if (assertion.latestSpecification.isDraft) {
+                Latest Evaluation: {{ latestSpecification.name }} (v{{latestSpecification.version}})
+                @if (latestSpecification.isDraft) {
                   <span>
                     <nz-tag
                       nzColor="warning"
@@ -112,31 +116,59 @@
                 <ng-template #specificationPopoverTemplate>
                   <cvc-specification-popover
                     [specificationId]="
-                    assertion.latestSpecification.id
+                    latestSpecification.id
                     "></cvc-specification-popover>
                 </ng-template>
               </ng-template>
               <nz-space nzDirection="vertical">
-                <cvc-tag-list *nzSpaceItem>
-                  @for (
-                    evaluation of assertion.latestSpecificationEvaluations;
-                    track evaluation.id
-                  ) {
-                    @if (evaluation.evaluation == 'MET') {
-                      @let mode = assertion.latestSpecification.evaluationMethod == 'ONE' ? 'partial' : 'all';
-                      <cvc-specification-evaluation-tag
-                        [specificationEvaluation]="{
-                          'code': evaluation.code,
-                          'modifier': evaluation.modifier,
-                          'evaluation': evaluation.evaluation,
-                          'justification': evaluation.justification,
-                          'evidenceItemIds': evidenceItemIds(evaluation.evidenceItems),
-                          'criterionDescription': evaluation.specificationCriterion.description}"
-                        [mode]="mode">
-                      </cvc-specification-evaluation-tag>
-                    }
-                  }
-                </cvc-tag-list>
+                <span *nzSpaceItem>
+                  <nz-space nzDirection="horizontal">
+                    <cvc-tag-list *nzSpaceItem>
+                      @for (
+                        evaluation of latestEvaluations;
+                        track evaluation.id
+                      ) {
+                        @if (evaluation.evaluation == 'MET') {
+                          @let mode = latestSpecification.evaluationMethod == 'ONE' ? 'partial' : 'all';
+                          <cvc-specification-evaluation-tag
+                            [specificationEvaluation]="{
+                              'code': evaluation.code,
+                              'modifier': evaluation.modifier,
+                              'evaluation': evaluation.evaluation,
+                              'justification': evaluation.justification,
+                              'evidenceItemIds': evidenceItemIds(evaluation.evidenceItems),
+                              'criterionDescription': evaluation.specificationCriterion.description}"
+                            [mode]="mode">
+                          </cvc-specification-evaluation-tag>
+                        }
+                      }
+                    </cvc-tag-list>
+                    <nz-divider *nzSpaceItem nzType="vertical" />
+                    <span *nzSpaceItem>
+                      points: {{points}}
+                    </span>
+                    <nz-divider *nzSpaceItem nzType="vertical" />
+                    <span *nzSpaceItem>
+                      predicted significance: <cvc-attribute-tag
+                        [cvcAttrValue]="predictedSignificance"
+                        nz-tooltip
+                        [nzTooltipTitle]="
+                          predictedSignificance
+                            | enumTooltip
+                              : 'predicted significance'
+                              : assertion.assertionType
+                              : 'Assertion'
+                        ">
+                      </cvc-attribute-tag>
+                      @if (assertion.significance != predictedSignificance) {
+                        <span nz-tooltip
+                          [nzTooltipTitle]="'Assertion significance \'' + (assertion.significance | evidenceEnumDisplay) + '\' doesn\'t match calculated significance \'' + (predictedSignificance | evidenceEnumDisplay) + '\''" >
+                          <nz-icon nzType="warning" nzTheme="twotone" nzTwotoneColor="#CD1C18" />
+                        </span>
+                      }
+                    </span>
+                  </nz-space>
+                </span>
                 @if (assertion.specifications && assertion.specifications.length > 1) {
                   <span
                     *nzSpaceItem
