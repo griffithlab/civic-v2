@@ -30,6 +30,7 @@ import { RouterModule } from '@angular/router'
 import { NzCardModule } from 'ng-zorro-antd/card'
 import { NzAlertModule } from 'ng-zorro-antd/alert'
 import { NzRadioModule } from 'ng-zorro-antd/radio';
+import { NzDividerModule } from 'ng-zorro-antd/divider'
 import { FormsModule } from '@angular/forms';
 import { CvcApprovalNotificationComponent } from '@app/components/approvals/approval-notification/approval-notification.component'
 import { CvcEntityDescription } from '@app/components/shared/entity-description/entity-description.component'
@@ -59,6 +60,7 @@ import { CvcSpecificationEvaluationTagModule } from '@app/components/specificati
     NzCardModule,
     NzAlertModule,
     NzRadioModule,
+    NzDividerModule,
     FormsModule,
     CvcEmptyValueModule,
     CvcPipesModule,

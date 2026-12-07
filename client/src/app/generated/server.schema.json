@@ -3562,6 +3562,18 @@
               "deprecationReason": null
             },
             {
+              "name": "latestSpecificationWithEvaluations",
+              "description": null,
+              "args": [],
+              "type": {
+                "kind": "OBJECT",
+                "name": "SpecificationWithEvaluations",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
               "name": "link",
               "description": null,
               "args": [],
@@ -62757,6 +62769,18 @@
               "deprecationReason": null
             },
             {
+              "name": "predictedSignificance",
+              "description": null,
+              "args": [],
+              "type": {
+                "kind": "ENUM",
+                "name": "AssertionSignificance",
+                "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
               "name": "specification",
               "description": null,
               "args": [],
@@ -62768,6 +62792,18 @@
                   "name": "Specification",
                   "ofType": null
                 }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "totalPoints",
+              "description": null,
+              "args": [],
+              "type": {
+                "kind": "SCALAR",
+                "name": "Int",
+                "ofType": null
               },
               "isDeprecated": false,
               "deprecationReason": null

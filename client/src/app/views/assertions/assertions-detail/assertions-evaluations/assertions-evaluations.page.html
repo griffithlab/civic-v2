@@ -39,6 +39,34 @@
               </nz-descriptions-item>
             </nz-descriptions>
           } @else {
+            @if (specificationWithEvaluations.specification.evaluationMethod === 'ALL_STRENGTH') {
+              @let assertionType = $assertionType();
+              @let significance = $significance();
+              <nz-descriptions *nzSpaceItem nzBordered>
+                <nz-descriptions-item nzTitle="Total Points">
+                  {{ specificationWithEvaluations.totalPoints }}
+                </nz-descriptions-item>
+                <nz-descriptions-item nzTitle="Predicted Significance">
+                    <cvc-attribute-tag
+                      [cvcAttrValue]="specificationWithEvaluations.predictedSignificance"
+                      nz-tooltip
+                      [nzTooltipTitle]="
+                        specificationWithEvaluations.predictedSignificance
+                          | enumTooltip
+                            : 'predicted significance'
+                            : assertionType
+                            : 'Assertion'
+                      ">
+                    </cvc-attribute-tag>
+                    @if (significance != specificationWithEvaluations.predictedSignificance) {
+                      <span nz-tooltip
+                        [nzTooltipTitle]="'Assertion significance \'' + (significance | evidenceEnumDisplay) + '\' doesn\'t match calculated significance \'' + (specificationWithEvaluations.predictedSignificance | evidenceEnumDisplay) + '\''" >
+                        <nz-icon nzType="warning" nzTheme="twotone" nzTwotoneColor="#CD1C18" />
+                      </span>
+                    }
+                </nz-descriptions-item>
+              </nz-descriptions>
+            }
             @let groupedEvaluations = groupEvaluations(specificationWithEvaluations.evaluations);
             @for (
               group of groupedEvaluations | keyvalue;

@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router'
 import { QueryRef } from 'apollo-angular'
 import { pluck } from 'rxjs-etc/operators'
 import { toSignal } from '@angular/core/rxjs-interop'
-import { Maybe, AssertionCodesGQL, AssertionCodesQuery, AssertionCodesQueryVariables, SpecificationEvaluationFieldsFragment, SpecificationFieldsFragment, SpecificationEvaluation, SpecificationEvaluationStatus, SpecificationWithEvaluations, SpecificationWithEvaluationsFieldsFragment } from '@app/generated/civic.apollo'
+import { AssertionCodesGQL, AssertionCodesQuery, AssertionCodesQueryVariables, SpecificationEvaluationFieldsFragment, SpecificationFieldsFragment, SpecificationEvaluation, SpecificationEvaluationStatus, AssertionType, SpecificationWithEvaluationsFieldsFragment, AssertionSignificance, Maybe } from '@app/generated/civic.apollo'
 
 @Component({
   selector: 'cvc-assertions-evaluations',
@@ -17,6 +17,8 @@ export class AssertionsEvaluationsPage {
   evaluationStatus = SpecificationEvaluationStatus
   
   private queryRef!: QueryRef<AssertionCodesQuery, AssertionCodesQueryVariables>
+  $assertionType: Signal<Maybe<AssertionType>>
+  $significance: Signal<Maybe<AssertionSignificance>>
   $specificationsWithEvaluations: Signal<SpecificationWithEvaluationsFieldsFragment[]>
 
   constructor(private gql: AssertionCodesGQL, private route: ActivatedRoute) {
@@ -24,6 +26,8 @@ export class AssertionsEvaluationsPage {
 
     this.queryRef = this.gql.watch({ assertionId: this.assertionId }, { fetchPolicy: 'no-cache', nextFetchPolicy: 'no-cache' })
     let observable = this.queryRef.valueChanges
+    this.$assertionType = toSignal(observable.pipe(pluck('data', 'assertion', 'assertionType')))
+    this.$significance = toSignal(observable.pipe(pluck('data', 'assertion', 'significance')))
     this.$specificationsWithEvaluations = toSignal(observable.pipe(pluck('data', 'assertion', 'specificationsWithEvaluations')), { initialValue: [] })
   }
 

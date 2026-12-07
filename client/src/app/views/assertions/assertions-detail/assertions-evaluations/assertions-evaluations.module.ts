@@ -16,6 +16,7 @@ import { CvcEvidenceTagModule } from '@app/components/evidence/evidence-tag/evid
 import { AssertionsEvaluationsPage } from './assertions-evaluations.page'
 import { CvcPipesModule } from '@app/core/pipes/pipes.module'
 import { CvcSpecificationEvaluationTagModule } from '@app/components/specification-evaluations/specification-evaluation-tag/specification-evaluation-tag.module'
+import { CvcAttributeTagModule } from '@app/forms/components/attribute-tag/attribute-tag.module'
 
 @NgModule({
   declarations: [AssertionsEvaluationsPage],
@@ -36,6 +37,7 @@ import { CvcSpecificationEvaluationTagModule } from '@app/components/specificati
     CvcEvidenceTagModule,
     CvcPipesModule,
     CvcSpecificationEvaluationTagModule,
+    CvcAttributeTagModule,
   ],
   exports: [AssertionsEvaluationsPage],
 })

@@ -725,6 +725,7 @@ type Assertion implements Commentable & EventOriginObject & EventSubject & Flagg
   lastSubmittedRevisionEvent: Event
   latestSpecification: Specification
   latestSpecificationEvaluations: [SpecificationEvaluation!]!
+  latestSpecificationWithEvaluations: SpecificationWithEvaluations
   link: String!
   molecularProfile: MolecularProfile!
   name: String!
@@ -13222,7 +13223,9 @@ enum SpecificationType {
 
 type SpecificationWithEvaluations {
   evaluations: [SpecificationEvaluation!]!
+  predictedSignificance: AssertionSignificance
   specification: Specification!
+  totalPoints: Int
 }
 
 type Stats {
