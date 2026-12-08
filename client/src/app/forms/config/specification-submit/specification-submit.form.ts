@@ -288,7 +288,7 @@ export class CvcSpecificationSubmitForm implements OnInit, AfterViewInit {
                         props: {
                           stepLabel: group.name,
                           infoString: group.description,
-                          mutuallyExclusive: this.specificationInfo?.evaluationMethod === "ALL_STRENGTH"
+                          mutuallyExclusive: this.specificationInfo?.areGroupCriteriaExclusive
                         },
                         fieldGroup: group.specificationCriteria.map((code) => {
                           return {
@@ -323,7 +323,7 @@ export class CvcSpecificationSubmitForm implements OnInit, AfterViewInit {
                                       }
                                     },
                                     validators: {
-                                      validation: this.specificationInfo?.evaluationMethod === "ALL_STRENGTH"
+                                      validation: this.specificationInfo?.areGroupCriteriaExclusive
                                       ? [
                                         'evaluationConflictingCodes',
                                         'evaluationCrossGroupConflictingCodes'

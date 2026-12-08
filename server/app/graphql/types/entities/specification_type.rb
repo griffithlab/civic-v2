@@ -23,6 +23,7 @@ module Types::Entities
     field :parent_specification, Types::Entities::SpecificationType, null: true
     field :is_draft, Boolean, null: false
     field :clinical_significances, [ Types::Entities::ClinicalSignificancePointsTotalType ], null: false
+    field :are_group_criteria_exclusive, Boolean, null: false
 
     def organization
       Loaders::AssociationLoader.for(Specification, :organization).load(object)

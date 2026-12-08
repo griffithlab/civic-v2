@@ -13042,6 +13042,7 @@ enum SourcesSortColumns {
 }
 
 type Specification {
+  areGroupCriteriaExclusive: Boolean!
   assertionType: AssertionType!
   assessmentGroupOrder: [String!]!
   assessmentGroups: [AssessmentGroup!]!

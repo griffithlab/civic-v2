@@ -19,7 +19,8 @@ spec = Specification.where(
     "Primary Sequence Consequence" => "Assessment of the primary sequence-level consequence of the variant, including null/loss-of-function effects, protein-length changes, stop-loss effects, or synonymous variants predicted to have no splice or conservation impact.",
     "Amino Acid or Residue Analogy" => "Assessment by analogy to previously established oncogenic variants, including the same amino acid change or a different missense change at the same residue.",
   },
-  is_draft: true
+  is_draft: true,
+  are_group_criteria_exclusive: true,
 ).first_or_create
 
 spec.add_parent_term(parent)
