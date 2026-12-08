@@ -15,6 +15,7 @@ specifications = [
     evaluation_method: "one",
     assessment_groups: {},
     assessment_group_order: [],
+    are_group_criteria_exclusive: false,
     specification_criteria: [
       {
         criterion: "Tier I - Level A",
@@ -35,6 +36,7 @@ specifications = [
     evaluation_method: "all_flowchart",
     assessment_groups: {},
     assessment_group_order: [],
+    are_group_criteria_exclusive: false,
     specification_criteria: [
       {
         criterion: "FG1",
@@ -89,6 +91,7 @@ specifications = [
     evaluation_method: "one",
     assessment_groups: {},
     assessment_group_order: [],
+    are_group_criteria_exclusive: false,
     specification_criteria: [
       {
         criterion: "Tier I - Level A",
@@ -131,6 +134,7 @@ specifications = [
     evaluation_method: "one",
     assessment_groups: {},
     assessment_group_order: [],
+    are_group_criteria_exclusive: false,
     specification_criteria: [
       {
         criterion: "Tier I - Level A",
@@ -173,6 +177,7 @@ specifications = [
     evaluation_method: "one",
     assessment_groups: {},
     assessment_group_order: [],
+    are_group_criteria_exclusive: false,
     specification_criteria: [
       {
         criterion: "Tier I - Level A",
@@ -215,6 +220,7 @@ specifications = [
     evaluation_method: "all_strength",
     assessment_groups: {},
     assessment_group_order: [],
+    are_group_criteria_exclusive: true,
     specification_criteria: ClingenCode.all.reject { |code| code.code.include?("_") }.map do |code|
       {
         criterion: code.code,
@@ -238,6 +244,7 @@ specifications = [
     evaluation_method: "all_flowchart",
     assessment_groups: {},
     assessment_group_order: [],
+    are_group_criteria_exclusive: true,
     specification_criteria: AcmgCode.all.reject { |code| code.code.include?("_") }.map do |code|
       {
         criterion: code.code,

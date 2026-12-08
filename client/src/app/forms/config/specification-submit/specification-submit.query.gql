@@ -70,6 +70,7 @@ fragment SpecificationDetailConfigFields on Specification {
     points
     clinicalSignificance
   }
+  areGroupCriteriaExclusive
 }
 
 fragment AssessmentGroupFormConfigFields on SpecificationAssessmentGroup {

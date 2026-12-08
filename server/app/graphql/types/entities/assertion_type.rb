@@ -238,7 +238,9 @@ module Types::Entities
         evaluations.each do |evaluation|
           if evaluation.evaluation == "met"
             criterion = evaluation.specification_criterion
-            total += criterion.point_value
+            if criterion.point_value
+              total += criterion.point_value
+            end
             if evaluation.modifier
               adjustment = criterion.modifiers[evaluation.modifier]
               total += adjustment
