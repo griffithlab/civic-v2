@@ -143,30 +143,32 @@
                         }
                       }
                     </cvc-tag-list>
-                    <nz-divider *nzSpaceItem nzType="vertical" />
-                    <span *nzSpaceItem>
-                      points: {{points}}
-                    </span>
-                    <nz-divider *nzSpaceItem nzType="vertical" />
-                    <span *nzSpaceItem>
-                      predicted significance: <cvc-attribute-tag
-                        [cvcAttrValue]="predictedSignificance"
-                        nz-tooltip
-                        [nzTooltipTitle]="
-                          predictedSignificance
-                            | enumTooltip
-                              : 'predicted significance'
-                              : assertion.assertionType
-                              : 'Assertion'
-                        ">
-                      </cvc-attribute-tag>
-                      @if (assertion.significance != predictedSignificance) {
-                        <span nz-tooltip
-                          [nzTooltipTitle]="'Assertion significance \'' + (assertion.significance | evidenceEnumDisplay) + '\' doesn\'t match calculated significance \'' + (predictedSignificance | evidenceEnumDisplay) + '\''" >
-                          <nz-icon nzType="warning" nzTheme="twotone" nzTwotoneColor="#CD1C18" />
-                        </span>
-                      }
-                    </span>
+                    @if (latestSpecification.evaluationMethod == 'ALL_STRENGTH') {
+                      <nz-divider *nzSpaceItem nzType="vertical" />
+                      <span *nzSpaceItem>
+                        points: {{points}}
+                      </span>
+                      <nz-divider *nzSpaceItem nzType="vertical" />
+                      <span *nzSpaceItem>
+                        predicted significance: <cvc-attribute-tag
+                          [cvcAttrValue]="predictedSignificance"
+                          nz-tooltip
+                          [nzTooltipTitle]="
+                            predictedSignificance
+                              | enumTooltip
+                                : 'predicted significance'
+                                : assertion.assertionType
+                                : 'Assertion'
+                          ">
+                        </cvc-attribute-tag>
+                        @if (assertion.significance != predictedSignificance) {
+                          <span nz-tooltip
+                            [nzTooltipTitle]="'Assertion significance \'' + (assertion.significance | evidenceEnumDisplay) + '\' doesn\'t match calculated significance \'' + (predictedSignificance | evidenceEnumDisplay) + '\''" >
+                            <nz-icon nzType="warning" nzTheme="twotone" nzTwotoneColor="#CD1C18" />
+                          </span>
+                        }
+                      </span>
+                    }
                   </nz-space>
                 </span>
                 @if (assertion.specifications && assertion.specifications.length > 1) {
