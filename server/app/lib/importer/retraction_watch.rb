@@ -14,15 +14,29 @@ module Importer
 
     private
     def update_retraction_status
-      ActiveRecord::Base.transaction do
-        File.open(file_path, "r:ISO-8859-1") do |file|
-          CSV.foreach(file, col_sep: ",", headers: true, liberal_parsing: true, encoding: "iso-8859-1:utf-8") do |line|
-            pubmed_ids = parse_pubmed_ids(line)
-            next unless pubmed_ids.size > 0
-            process_line(pubmed_ids, line)
+      lines_by_pubmed_id = {}
+      File.open(file_path, "r:ISO-8859-1") do |file|
+        CSV.foreach(file, col_sep: ",", headers: true, liberal_parsing: true, encoding: "iso-8859-1:utf-8") do |line|
+          parse_pubmed_ids(line).each do |pubmed_id|
+            lines_by_pubmed_id[pubmed_id] = pick_line(lines_by_pubmed_id[pubmed_id], line)
           end
         end
       end
+
+      ActiveRecord::Base.transaction do
+        lines_by_pubmed_id.each do |pubmed_id, line|
+          process_line([ pubmed_id ], line)
+        end
+      end
+    end
+
+    # A paper can have several notices (e.g. an Expression of Concern and a
+    # later Retraction). Use one row per paper so the order of rows in the
+    # file can't flip its status: a Retraction wins, otherwise the last row.
+    def pick_line(current, line)
+      return line if current.nil?
+      return current if current["RetractionNature"] == "Retraction" && line["RetractionNature"] != "Retraction"
+      line
     end
 
     def parse_pubmed_ids(line)
@@ -80,7 +94,7 @@ module Importer
       original_flag_text = "Source has been marked as retracted by Retraction Watch"
       resolving_text = "Source is no longer marked as retracted by Retraction Watch"
       source.evidence_items.each do |obj|
-        obj.flags.select { |f| f.state == "open" && f.open_activity.note == text && f.open_activity.user_id == civicbot_user_id }.each do |flag|
+        obj.flags.select { |f| f.state == "open" && f.open_activity.note == original_flag_text && f.open_activity.user_id == civicbot_user_id }.each do |flag|
           cmd = Activities::ResolveFlag.new(
             flag: flag,
             resolving_user: civicbot_user,
