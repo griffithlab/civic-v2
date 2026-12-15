@@ -1,3 +1,5 @@
+require "set"
+
 class OrganizationContributions < Report
   attr_reader :start_date, :end_date, :all_org_ids
 
@@ -47,8 +49,9 @@ class OrganizationContributions < Report
 
   private
   def calculate_contribution(accept_event_name, submission_event_name)
-    contributed_by_org = 0
-    submissions = Event.where(action: submission_event_name, organization_id: all_org_ids)
+    contributed_by_org = Set.new
+    org_ids = Array(all_org_ids)
+    submissions = Event.where(action: submission_event_name, organization_id: org_ids)
     Event.where(action: accept_event_name, created_at: (start_date..end_date)).find_each do |e|
       if accept_event_name == "revision accepted"
         next unless e.originating_object_id
@@ -57,8 +60,12 @@ class OrganizationContributions < Report
         match = e.slice(:subject_type, :subject_id)
       end
 
-      contributed_by_org += 1 if submissions.exists?(match)
+      next if contributed_by_org.include?(match)
+
+      if org_ids.include?(e.organization_id) || submissions.exists?(match)
+        contributed_by_org << match
+      end
     end
-    contributed_by_org
+    contributed_by_org.size
   end
 end
