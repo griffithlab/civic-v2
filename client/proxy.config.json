@@ -1,58 +1,38 @@
-{
-  "/api/auth": {
+[
+  {
+    "context": [
+      "/api/auth",
+      "/api/graphql",
+      "/rails",
+      "/chats",
+      "/sign_in",
+      "/api/sign_out",
+      "/packs/js",
+      "/mcp-chat",
+      "/curation-chat"
+    ],
     "target": "http://localhost:3000",
     "secure": false
   },
-  "/api/graphql": {
+  {
+    "context": [
+      "/api/download_table/*",
+      "/api/*",
+      "/links/*",
+      "/assets/*.js",
+      "/assets/controllers/*.js",
+      "/assets/chats*.css",
+      "/jobs/*",
+      "/mcp-chat/*",
+      "/curation-chat/*"
+    ],
     "target": "http://localhost:3000",
     "secure": false
   },
-  "/api/download_table/*": {
+  {
+    "context": ["/cable"],
     "target": "http://localhost:3000",
-    "secure": false
-  },
-  "/api/*": {
-    "target": "http://localhost:3000",
-    "secure": false
-  },
-  "/links/*": {
-    "target": "http://localhost:3000",
-    "secure": false
-  },
-  "/rails": {
-    "target": "http://localhost:3000",
-    "secure": false
-  },
-  "/sign_in": {
-    "target": "http://localhost:3000",
-    "secure": false
-  },
-  "/api/sign_out": {
-    "target": "http://localhost:3000",
-    "secure": false
-  },
-  "/packs/js": {
-    "target": "http://localhost:3000",
-    "secure": false
-  },
-  "/jobs/*": {
-    "target": "http://localhost:3000",
-    "secure": false
-  },
-  "/mcp-chat": {
-    "target": "http://localhost:3000",
-    "secure": false
-  },
-  "/mcp-chat/*": {
-    "target": "http://localhost:3000",
-    "secure": false
-  },
-  "/curation-chat": {
-    "target": "http://localhost:3000",
-    "secure": false
-  },
-  "/curation-chat/*": {
-    "target": "http://localhost:3000",
-    "secure": false
+    "secure": false,
+    "ws": true
   }
-}
+]
