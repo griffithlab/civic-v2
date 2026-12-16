@@ -5,28 +5,28 @@ module Chats::MessagesHelper
       attributes: %w[href title])
   end
 
-  def structured_chat_answer(message, sources = nil)
-    return unless message.chat.curation? && message.content.present?
+  def chat_answer(message, sources = nil)
+    return { html: chat_markdown(message.content) } if message.chat.mcp?
 
+    invalid = { error: "The answer could not be formatted. Please try again." }
     value = message.parsed
-    return unless value.is_a?(Hash) && value["answer_text"].is_a?(String) && value["sources_cited"].is_a?(Array)
+    return invalid unless value.is_a?(Hash) && value["answer_text"].is_a?(String) &&
+      value["answer_text"].present? && value["sources_cited"].is_a?(Array)
 
     sources ||= Chats::CurationSources.for_message(message)
-    if sources.empty?
-      return { "answer_text" => Chats::CurationSources::NO_RESULTS, "sources_cited" => [] }
-    end
+    return { error: Chats::CurationSources::NO_RESULTS } if sources.empty?
 
     html = chat_markdown(value["answer_text"])
     if Nokogiri::HTML.fragment(html).css("a[href]").any? { |link| !sources.find(link["href"]) }
-      return { "answer_text" => "The citations could not be verified. Please try again.", "sources_cited" => [] }
+      return { error: "The citations could not be verified. Please try again." }
     end
 
     citations = value["sources_cited"].filter_map do |source|
       sources.find(source["link"]) if source.is_a?(Hash)
     end
-    { "answer_text" => html, "sources_cited" => citations.uniq }
+    { html: html, sources: citations.uniq }
   rescue JSON::ParserError
-    nil
+    invalid
   end
 
   def chat_source_url(value)

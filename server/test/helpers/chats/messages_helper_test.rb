@@ -8,7 +8,7 @@ class Chats::MessagesHelperTest < ActionView::TestCase
     chat.messages.create!(role: :user, content: "Question")
     chat.messages.create!(role: :tool, content: "[]")
     chat.messages.create!(role: :tool, content: [ { title: "CIViC documentation", link: "https://docs.civicdb.org/" } ].to_json)
-    message = chat.messages.create!(role: "assistant", content: {
+    message = chat.messages.create!(role: "assistant", finish_reason: "stop", content: {
       answer_text: "**Answer** [1](https://docs.civicdb.org/#guide) <script>alert(1)</script>",
       sources_cited: [ { title: "Invented title", link: "https://docs.civicdb.org/" }, { title: "Bad source", link: "https://example.com" } ],
     }.to_json)
@@ -19,6 +19,10 @@ class Chats::MessagesHelperTest < ActionView::TestCase
     refute_includes html, "Bad source"
     refute_includes html, "<script>"
     refute_includes html, "sources_cited"
+    dom = Nokogiri::HTML.fragment(html)
+    assert_equal "Copy answer", dom.at_css("button[data-action='clipboard#copyAnswer']").text.strip
+    assert dom.at_css("[data-clipboard-target='answer'] .sources-section a")
+    assert_nil dom.at_css("[data-clipboard-target='answer'] button")
   end
 
   test "a saved answer cannot reuse a previous question's documents after an empty or failed search" do
@@ -30,7 +34,7 @@ class Chats::MessagesHelperTest < ActionView::TestCase
     chat.messages.create!(role: :user, content: "Another question")
     chat.messages.create!(role: :tool, content: "[]")
     chat.messages.create!(role: :tool, content: "Search failed")
-    message = chat.messages.create!(role: :assistant, content: {
+    message = chat.messages.create!(role: :assistant, finish_reason: "stop", content: {
       answer_text: "Invented quote [1](https://docs.civicdb.org/)",
       sources_cited: [ source ],
     }.to_json)
@@ -38,10 +42,28 @@ class Chats::MessagesHelperTest < ActionView::TestCase
     assert_includes html, "Supported"
     assert_equal 1, Nokogiri::HTML.fragment(html).css(".sources-section").size
     single = ApplicationController.render(partial: "chats/messages/message", locals: { message: message })
+    refute_includes single, "Copy answer"
     [ html, single ].each do |rendered|
       assert_includes rendered, Chats::CurationSources::NO_RESULTS
       refute_includes rendered, "Invented quote"
     end
+  end
+
+  test "copy is only available on a completed answer and excludes other messages and metadata" do
+    chat = users(:curator).chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER, chat_type: "mcp")
+    chat.messages.create!(role: :user, content: "Question")
+    chat.messages.create!(role: :assistant, finish_reason: "max_tokens", content: "Interrupted")
+    chat.messages.create!(role: :tool, content: "Raw results")
+    answer = chat.messages.create!(role: :assistant, finish_reason: "stop",
+      content: "[EID 1409](https://identifiers.org/civic.eid:1409) and [AID 275](https://civicdb.org/assertions/275)")
+    dom = Nokogiri::HTML.fragment(ApplicationController.render(partial: "chats/messages/list", locals: { chat: chat }))
+    assert_equal 1, dom.css("button[data-action='clipboard#copyAnswer']").size
+    row = dom.at_css("#message_#{answer.id}")
+    assert row.at_css("button[data-action='clipboard#copyAnswer']")
+    copied = row.at_css("[data-clipboard-target='answer']")
+    assert_equal "EID 1409 and AID 275", copied.text.strip
+    assert_equal 2, copied.css("a[href]").size
+    assert_empty copied.css("button, time, details")
   end
 
   test "an inline citation must refer to a retrieved document" do

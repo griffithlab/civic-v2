@@ -8,9 +8,32 @@
   scroll-behavior: smooth;
 }
 
+#messages > .message + .message {
+  margin-top: 0.75rem;
+}
+
+#messages > .message + .message[data-role="user"] {
+  margin-top: 1.5rem;
+}
+
+.chat-answer {
+  background: #faf8fd;
+  border: 1px solid #e9e3f0;
+}
+
 /* Markdown-like prose styling for assistant message content */
 .message-content {
   overflow-x: visible;
+}
+
+.message-content > :first-child {
+  margin-top: 0;
+}
+
+.message-content > :last-child,
+.message-content li:last-child,
+.message-content li > :last-child {
+  margin-bottom: 0;
 }
 
 .message-content h1,
@@ -90,6 +113,25 @@
   color: #5c3a7e;
 }
 
+/* CIViC record links may be direct or use identifiers.org CURIEs. */
+.message-content a:is(
+  [href^="https://identifiers.org/civic.eid:" i],
+  [href^="https://identifiers.org/civic.aid:" i],
+  [href^="https://civicdb.org/evidence/"],
+  [href^="https://civicdb.org/assertions/"],
+  [href^="/evidence/"],
+  [href^="/assertions/"]
+) {
+  color: #32588b;
+  background: #edf3fc;
+  border-radius: 0.25rem;
+  padding: 0.1em 0.35em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-underline-offset: 0.15em;
+  box-decoration-break: clone;
+}
+
 .message-content strong {
   font-weight: 700;
 }
@@ -139,7 +181,6 @@
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   width: max-content;
-  min-width: 100%;
   margin: 1em 0;
   border-collapse: collapse;
   font-size: 0.95em;
@@ -148,6 +189,7 @@
 
 .message-content th,
 .message-content td {
+  background: #fff;
   padding: 0.5em 0.75em;
   border: 1px solid #d1d5db;
   vertical-align: top;
@@ -155,12 +197,10 @@
 }
 
 .message-content th {
-  background: #ede9fe;
+  background: #eee9f5;
+  border-bottom: 2px solid #c5b6d6;
+  color: #422d58;
   font-weight: 700;
-}
-
-.message-content tr:nth-child(even) td {
-  background: #fafafa;
 }
 
 /* Tool call details styling */
