@@ -3,7 +3,7 @@ module Chats
     before_action :set_chat, only: [ :show, :sync, :update, :destroy, :share, :unshare ]
 
     def index
-      @chats = current_user.chats.order(created_at: :desc)
+      @chats = current_user.chats.preload(:first_question).order(created_at: :desc)
     end
 
     def new

@@ -24,15 +24,16 @@ class Chats::RateLimitTest < ActiveSupport::TestCase
       assert decision.exceeded?
       assert_equal 1, decision.unpriced_usages
       assert_equal 5.minutes.from_now, decision.reset_at
-      assert_match(/cost could be confirmed/, decision.message)
+      assert_match(/last chat request failed.*try again after/, decision.message)
 
       travel 5.minutes
       decision = Chats::RateLimit.check(@user)
       assert decision.allowed?
       assert_equal 1, decision.unpriced_usages
       assert_nil usage.reload.total_cost
-      html = ApplicationController.render(partial: "chats/chats/usage", locals: { chat: @chat.reload })
-      assert_includes html, "cost unavailable"
+      html = ApplicationController.render(template: "chats/chats/show", layout: false,
+        assigns: { chat: @chat.reload, message: @chat.messages.build })
+      refute_includes html, "Conversation cost"
     end
   end
 
@@ -44,7 +45,7 @@ class Chats::RateLimitTest < ActiveSupport::TestCase
       assert decision.exceeded?, attributes.inspect
       assert_equal 1, decision.unpriced_blocking_usages
       assert_nil decision.reset_at
-      assert_match(/could not be priced/, decision.message)
+      assert_match(/usage could not be verified/, decision.message)
       usage.destroy!
     end
   end

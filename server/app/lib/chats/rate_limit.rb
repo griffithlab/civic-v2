@@ -10,9 +10,9 @@ module Chats
       def message
         return if allowed?
         if unpriced_blocking_usages.positive?
-          "Chat is temporarily unavailable because recent usage could not be priced. Please contact an administrator."
+          "Chat is temporarily unavailable because recent usage could not be verified. Please contact an administrator."
         elsif used_usd < limit_usd && reset_at
-          "The last chat request failed before its cost could be confirmed. Please try again after #{I18n.l(reset_at, format: :long)}."
+          "The last chat request failed. Please try again after #{I18n.l(reset_at, format: :long)}."
         elsif reset_at
           "You have reached the chat usage limit for this period. You can use chat again after #{I18n.l(reset_at, format: :long)}, or contact an administrator if you need access sooner."
         else

@@ -1,0 +1,10 @@
+<div id="chat_mode_<%= chat.id %>" class="flex items-center gap-2 text-xs text-gray-600">
+  <%= chat.mode_name %>
+  <% if chat.shared? %>
+    <span class="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2 py-0.5 font-medium text-civic-purple-dark"
+          title="Anyone with the link can view this chat">
+      <%= render "chats/shared/icons/share", css: "h-3.5 w-3.5" %>
+      Public
+    </span>
+  <% end %>
+</div>

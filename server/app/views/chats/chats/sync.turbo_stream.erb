@@ -5,5 +5,4 @@
   <% end %>
 <% end %>
 <%= turbo_stream.replace "response_status", partial: "chats/chats/response_status", locals: { chat: @chat } %>
-<%= turbo_stream.replace "chat_usage", partial: "chats/chats/usage", locals: { chat: @chat } %>
 <%= turbo_stream.replace "chat_send", partial: "chats/messages/submit", locals: { chat: @chat } %>

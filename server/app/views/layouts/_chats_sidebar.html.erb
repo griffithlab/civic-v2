@@ -36,7 +36,7 @@
 
   <%# Chat list %>
   <nav class="flex-1 overflow-y-auto p-3 space-y-1">
-    <% current_user.chats.order(created_at: :desc).each do |chat| %>
+    <% current_user.chats.preload(:first_question).order(created_at: :desc).each do |chat| %>
       <%= render "chats/chats/sidebar_chat", chat: chat, current_chat: @chat %>
     <% end %>
   </nav>

@@ -1,0 +1,3 @@
+<div aria-hidden="true" class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 <%= chat.mcp? ? 'bg-amber-100 text-amber-700' : 'bg-purple-100 text-civic-purple' %>">
+  <%= render "chats/shared/icons/#{chat.mcp? ? 'mcp_logo' : 'chat_bubble'}", css: "h-5 w-5" %>
+</div>

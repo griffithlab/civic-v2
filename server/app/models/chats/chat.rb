@@ -8,6 +8,10 @@ module Chats
                  message_class: "Chats::Message"
 
     belongs_to :user, class_name: "::User"
+    # Keep list preloads to one question per chat, even for long conversations.
+    has_one :first_question, -> {
+      where(role: :user).select("DISTINCT ON (chat_id) chat_id, id, content").order(:chat_id, :created_at, :id)
+    }, class_name: "Chats::Message", foreign_key: :chat_id
 
     validates :chat_type, inclusion: { in: CHAT_TYPES }
     validates :public_id, uniqueness: true, allow_nil: true
@@ -41,7 +45,11 @@ module Chats
     end
 
     def display_name
-      name.presence || model&.name || "Chat"
+      name.presence || first_question&.content&.squish&.truncate(60, omission: "…").presence || "New chat"
+    end
+
+    def mode_name
+      mcp? ? "Knowledge" : "Curator Help"
     end
 
     def pending_response_message
@@ -78,8 +86,6 @@ module Chats
 
       Turbo::StreamsChannel.broadcast_replace_to user, self,
         target: "response_status", partial: "chats/chats/response_status", locals: { chat: self }
-      Turbo::StreamsChannel.broadcast_replace_to user, self,
-        target: "chat_usage", partial: "chats/chats/usage", locals: { chat: self }
       # Updating only Send preserves any follow-up being drafted in the input.
       Turbo::StreamsChannel.broadcast_replace_to user, self,
         target: "chat_send", partial: "chats/messages/submit", locals: { chat: self }

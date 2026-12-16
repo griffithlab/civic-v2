@@ -17,6 +17,49 @@ class Chats::ChatsControllerTest < ActionDispatch::IntegrationTest
     Constants.const_set(:API_HMAC_KEY, @previous_api_hmac_key)
   end
 
+  test "an unnamed chat uses its first question until a title is assigned" do
+    chat = @user.chats.create!(model: @model, chat_type: "curation")
+    chat.messages.create!(role: :system, content: "Instructions")
+    chat.messages.create!(role: :user, content: "  Where\n  can I find   " + "the curation guide? " * 5)
+    chat.messages.create!(role: :user, content: "Later question")
+    title = chat.display_name
+    assert_equal 60, title.length
+    assert_match(/\AWhere can I find the curation guide.*…\z/, title)
+    assert_nil chat.name
+
+    get chats_chat_path(chat), headers: authorization_headers
+    assert_response :success
+    assert_select "#chat_header_name", text: title
+    assert_select "#sidebar_chat_#{chat.id}", text: /Where can I find/
+    assert_select "#chat_mode_#{chat.id}", text: "Curator Help"
+    assert_select "title", text: title
+    assert_select "#chat_usage", count: 0
+    refute_includes response.body, "Conversation cost"
+
+    get chats_root_path, headers: authorization_headers
+    assert_select "#index_chat_#{chat.id}", text: /Where can I find/
+    chat.update!(name: "My own title")
+    assert_equal "My own title", chat.display_name
+  end
+
+  test "the header identifies the chat mode and sharing changes update it immediately" do
+    chat = @user.chats.create!(model: @model, chat_type: "mcp", name: "Variant question")
+    get chats_chat_path(chat), headers: authorization_headers
+    assert_select "#chat_mode_#{chat.id}", text: "Knowledge"
+    headers = authorization_headers.merge("Accept" => "text/vnd.turbo-stream.html")
+    post share_chats_chat_path(chat), headers: headers
+    assert_select "turbo-stream[target='chat_mode_#{chat.id}'] span", text: "Public"
+
+    get shared_chat_path(chat.reload.public_id)
+    assert_response :success
+    assert_select "main h1", text: chat.name
+    assert_select "main", text: /Knowledge/
+    assert_select "#chat_usage", count: 0
+
+    delete unshare_chats_chat_path(chat), headers: headers
+    assert_select "turbo-stream[target='chat_mode_#{chat.id}'] #chat_mode_#{chat.id}", text: "Knowledge"
+  end
+
   test "connecting after a fast job catches up the latest turn and controls without replacing a draft" do
     chat = @user.chats.create!(model: @model, chat_type: "mcp")
     chat.messages.create!(role: :user, content: "Earlier")
@@ -39,7 +82,7 @@ class Chats::ChatsControllerTest < ActionDispatch::IntegrationTest
     end
     assert_select "turbo-stream[target='chat_send'] #chat_send:not([disabled])"
     assert_select "turbo-stream[target='response_status'] #typing_placeholder", count: 0
-    assert_select "turbo-stream[target='chat_usage']"
+    assert_select "turbo-stream[target='chat_usage']", count: 0
     assert_select "textarea", count: 0
 
     chat.update!(response_error: "No documents are indexed.")

@@ -219,7 +219,7 @@ class Chats::ChatJobTest < ActiveSupport::TestCase
   test "finishing broadcasts only the submit button so a draft is not replaced" do
     @chat.update!(response_error: "Request failed")
     broadcasts = capture_turbo_stream_broadcasts([ @chat.user, @chat ]) { @chat.broadcast_response_update }
-    assert_equal %w[response_status chat_usage chat_send], broadcasts.map { |item| item["target"] }
+    assert_equal %w[response_status chat_send], broadcasts.map { |item| item["target"] }
     button = broadcasts.find { |item| item["target"] == "chat_send" }
     refute button.at_css("#chat_send").key?("disabled")
   end

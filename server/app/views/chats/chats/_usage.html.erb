@@ -1,6 +1,0 @@
-<div id="chat_usage" class="text-xs text-gray-500">
-  <% if chat.ruby_llm_usages.exists? %>
-    <% total = chat.cost.total %>
-    <%= total.nil? ? "Conversation cost unavailable" : "Conversation cost: #{number_to_currency(total, precision: 4)}" %>
-  <% end %>
-</div>
