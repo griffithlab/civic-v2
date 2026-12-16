@@ -66,6 +66,15 @@ class Chats::MessagesHelperTest < ActionView::TestCase
     assert_empty copied.css("button, time, details")
   end
 
+  test "empty composer starts disabled with shortcuts associated with the textarea" do
+    chat = users(:curator).chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER)
+    html = ApplicationController.render(partial: "chats/messages/form", locals: { chat: chat, message: chat.messages.build })
+    dom = Nokogiri::HTML.fragment(html)
+    assert dom.at_css("#new_message[data-controller='composer'] #chat_send[disabled][data-pending='false']")
+    assert dom.at_css("textarea.peer[aria-describedby='chat_shortcuts'] + #chat_shortcuts")
+    assert_equal "Enter to send · Shift+Enter for newline", dom.at_css("#chat_shortcuts").text
+  end
+
   test "an inline citation must refer to a retrieved document" do
     chat = users(:curator).chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER)
     chat.messages.create!(role: :user, content: "Question")

@@ -221,7 +221,7 @@ class Chats::ChatJobTest < ActiveSupport::TestCase
     broadcasts = capture_turbo_stream_broadcasts([ @chat.user, @chat ]) { @chat.broadcast_response_update }
     assert_equal %w[response_status chat_send], broadcasts.map { |item| item["target"] }
     button = broadcasts.find { |item| item["target"] == "chat_send" }
-    refute button.at_css("#chat_send").key?("disabled")
+    assert button.at_css("#chat_send[data-composer-target='send'][data-pending='false']")
   end
 
   test "failed billable attempt is recorded without automatic retries and shows an error" do

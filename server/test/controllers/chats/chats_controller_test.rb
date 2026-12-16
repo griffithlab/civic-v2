@@ -67,7 +67,7 @@ class Chats::ChatsControllerTest < ActionDispatch::IntegrationTest
     question = chat.messages.create!(role: :user, content: "Latest")
     get chats_chat_path(chat), headers: authorization_headers
     assert_select "turbo-cable-stream-source[data-controller='chat-sync'][data-chat-sync-pending-value='true']"
-    assert_select "#chat_send[disabled]"
+    assert_select "#chat_send[disabled][data-pending='true']"
 
     call = chat.messages.create!(role: :assistant, finish_reason: "tool_calls")
     result = chat.messages.create!(role: :tool, content: "Retrieved data")
@@ -80,7 +80,7 @@ class Chats::ChatsControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-stream[action='append'][target='messages'] .message" do |rows|
       assert_equal [ question, call, result, answer ].map { |row| "message_#{row.id}" }, rows.map { |row| row["id"] }
     end
-    assert_select "turbo-stream[target='chat_send'] #chat_send:not([disabled])"
+    assert_select "turbo-stream[target='chat_send'] #chat_send[data-pending='false']"
     assert_select "turbo-stream[target='response_status'] #typing_placeholder", count: 0
     assert_select "turbo-stream[target='chat_usage']", count: 0
     assert_select "textarea", count: 0
@@ -163,7 +163,7 @@ class Chats::ChatsControllerTest < ActionDispatch::IntegrationTest
       get chats_chat_path(chat), headers: authorization_headers
       assert_response :success
       assert_select "#response_status", text: /could not be queued/
-      assert_select "#chat_send:not([disabled])"
+      assert_select "#chat_send[disabled][data-pending='false']"
     end
   end
 

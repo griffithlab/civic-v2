@@ -69,6 +69,8 @@ class Chats::RateLimitControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :too_many_requests
     assert_select "turbo-stream[action='replace'][target='new_message']" do
+      assert_select "#new_message > [role='alert'] + div textarea[data-composer-target='input']"
+      assert_select "#chat_send[data-pending='false']"
       assert_select "template textarea[name='message[content]'][data-controller='autosize']", text: "Keep this question\nand this line"
     end
     assert_no_match(/typing_placeholder/, response.body)
@@ -127,7 +129,7 @@ class Chats::RateLimitControllerTest < ActionDispatch::IntegrationTest
       end
       assert_response :conflict
       assert_select "template textarea[name='message[content]']", text: "Keep this follow-up"
-      assert_select "template #chat_send[disabled]"
+      assert_select "template #chat_send[disabled][data-pending='true']"
       responses_stream_response(env, output: answer_output({ answer_text: "First answer", sources_cited: [] }.to_json))
     end
     stubs.post("/openai/v1/responses") do |env|
