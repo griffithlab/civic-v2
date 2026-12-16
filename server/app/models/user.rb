@@ -48,8 +48,8 @@ class User < ActiveRecord::Base
   after_create :assign_default_username
 
   has_one_attached :profile_image
-  validates :profile_image, content_type: [ "image/png", "image/jpg", "image/jpeg" ],
-    size: { less_than: 5.megabytes, message: "Image must be smaller than 15MB" }
+  validates :profile_image, content_type: [ "image/png", "image/jpeg" ],
+    size: { less_than: 5.megabytes }
 
   def self.create_from_omniauth(auth_hash, authorization)
     auth_provider_adaptor(auth_hash["provider"]).create_from_omniauth(auth_hash).tap do |user|

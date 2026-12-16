@@ -1,3 +1,5 @@
+require "set"
+
 class OrganizationContributions < Report
   attr_reader :start_date, :end_date, :all_org_ids
 
@@ -19,8 +21,8 @@ class OrganizationContributions < Report
   end
 
   def setup(start_date:, end_date:, include_suborgs:, organization_id:)
-    @start_date = Date.parse(start_date)
-    @end_date = Date.parse(end_date)
+    @start_date = Date.parse(start_date).beginning_of_day
+    @end_date = Date.parse(end_date).end_of_day
 
     org = Organization.find(organization_id)
     if include_suborgs
@@ -40,19 +42,30 @@ class OrganizationContributions < Report
     data << [ "Evidence Submitted", SubmitEvidenceItemActivity.where(organization_id: all_org_ids, created_at: (start_date..end_date)).count ]
     data << [ "Comments Made", CommentActivity.where(organization_id: all_org_ids, created_at: (start_date..end_date)).count ]
     data << [ "Revisions Suggested", Event.where(organization_id: all_org_ids, action: "revision suggested", created_at: (start_date..end_date)).count ]
-    data << [ "Accepted Revisions Proposed by Organization", calculate_contribution("revision suggested", "revision suggested") ]
+    data << [ "Accepted Revisions Proposed by Organization", calculate_contribution("revision accepted", "revision suggested") ]
     data << [ "Accepted Evidence Submitted by Organization", calculate_contribution("accepted", "submitted") ]
     data << [ "Accepted Assertions Submitted by Organization", calculate_contribution("assertion accepted", "assertion submitted") ]
   end
 
   private
-  def calculate_contribution(submission_event_name, accept_event_name)
-    contributed_by_org = 0
+  def calculate_contribution(accept_event_name, submission_event_name)
+    contributed_by_org = Set.new
+    org_ids = Array(all_org_ids)
+    submissions = Event.where(action: submission_event_name, organization_id: org_ids)
     Event.where(action: accept_event_name, created_at: (start_date..end_date)).find_each do |e|
-      if Event.where(action: submission_event_name, organization_id: all_org_ids, subject: e.subject).exists?
-        contributed_by_org += 1
+      if accept_event_name == "revision accepted"
+        next unless e.originating_object_id
+        match = e.slice(:originating_object_type, :originating_object_id)
+      else
+        match = e.slice(:subject_type, :subject_id)
+      end
+
+      next if contributed_by_org.include?(match)
+
+      if org_ids.include?(e.organization_id) || submissions.exists?(match)
+        contributed_by_org << match
       end
     end
-    contributed_by_org
+    contributed_by_org.size
   end
 end

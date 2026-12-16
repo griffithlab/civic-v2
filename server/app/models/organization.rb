@@ -11,8 +11,8 @@ class Organization < ActiveRecord::Base
   belongs_to :parent, class_name: "Organization", optional: true
 
   has_one_attached :profile_image
-  validates :profile_image, content_type: [ "image/png", "image/jpg", "image/jpeg" ],
-    size: { less_than: 5.megabytes, message: "Image must be smaller than 15MB" }
+  validates :profile_image, content_type: [ "image/png", "image/jpeg" ],
+    size: { less_than: 5.megabytes }
 
   has_one :most_recent_event,
     ->() { order("created_at DESC").limit(1) },
