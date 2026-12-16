@@ -17,6 +17,39 @@ class Chats::ChatsControllerTest < ActionDispatch::IntegrationTest
     Constants.const_set(:API_HMAC_KEY, @previous_api_hmac_key)
   end
 
+  test "connecting after a fast job catches up the latest turn and controls without replacing a draft" do
+    chat = @user.chats.create!(model: @model, chat_type: "mcp")
+    chat.messages.create!(role: :user, content: "Earlier")
+    chat.messages.create!(role: :assistant, content: "Earlier reply", finish_reason: "stop")
+    question = chat.messages.create!(role: :user, content: "Latest")
+    get chats_chat_path(chat), headers: authorization_headers
+    assert_select "turbo-cable-stream-source[data-controller='chat-sync'][data-chat-sync-pending-value='true']"
+    assert_select "#chat_send[disabled]"
+
+    call = chat.messages.create!(role: :assistant, finish_reason: "tool_calls")
+    result = chat.messages.create!(role: :tool, content: "Retrieved data")
+    RubyLLM::ActiveRecord::ToolCall.create!(message: call, result: result, tool_call_id: "search",
+      name: "search_civic", arguments: { query: "BRAF" })
+    answer = chat.messages.create!(role: :assistant, content: "Latest reply", finish_reason: "stop")
+    headers = authorization_headers.merge("Accept" => "text/vnd.turbo-stream.html")
+    get sync_chats_chat_path(chat), headers: headers
+    assert_response :success
+    assert_select "turbo-stream[action='append'][target='messages'] .message" do |rows|
+      assert_equal [ question, call, result, answer ].map { |row| "message_#{row.id}" }, rows.map { |row| row["id"] }
+    end
+    assert_select "turbo-stream[target='chat_send'] #chat_send:not([disabled])"
+    assert_select "turbo-stream[target='response_status'] #typing_placeholder", count: 0
+    assert_select "turbo-stream[target='chat_usage']"
+    assert_select "textarea", count: 0
+
+    chat.update!(response_error: "No documents are indexed.")
+    get sync_chats_chat_path(chat), headers: headers
+    assert_select "turbo-stream[target='response_status']", text: /No documents are indexed/
+    chat.soft_delete!
+    get sync_chats_chat_path(chat), headers: headers
+    assert_response :not_found
+  end
+
   test "destroy soft deletes the chat while retaining its messages" do
     chat = @user.chats.create!(name: "Chat to delete", model: @model)
     message = chat.messages.create!(role: "user", content: "Retain me")

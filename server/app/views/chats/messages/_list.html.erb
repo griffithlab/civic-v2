@@ -1,5 +1,6 @@
 <% sources = nil %>
-<% chat.messages.preload(:ruby_llm_tool_calls, :ruby_llm_parent_tool_call).each do |message| %>
+<% messages = local_assigns.fetch(:messages) { chat.messages } %>
+<% messages.preload(:ruby_llm_tool_calls, :ruby_llm_parent_tool_call).each do |message| %>
   <% next unless message.visible_in_chat? %>
   <% if chat.curation? %>
     <% sources = Chats::CurationSources.new if message.role == "user" %>

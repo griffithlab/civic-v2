@@ -33,6 +33,7 @@ Rails.application.routes.draw do
     root to: "chats#index"
     resources :chats, path: "" do
       member do
+        get :sync, defaults: { format: :turbo_stream }
         post :share
         delete :unshare
       end

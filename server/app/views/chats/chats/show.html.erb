@@ -1,4 +1,7 @@
-<%= turbo_stream_from current_user, @chat %>
+<%= turbo_stream_from current_user, @chat, data: {
+  controller: "chat-sync", action: "message->chat-sync#received",
+  chat_sync_url_value: sync_chats_chat_path(@chat), chat_sync_pending_value: @chat.response_pending?
+} %>
 
 <% content_for :title, @chat.display_name %>
 

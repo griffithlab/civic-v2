@@ -1,6 +1,6 @@
 module Chats
   class ChatsController < BaseController
-    before_action :set_chat, only: [ :show, :update, :destroy, :share, :unshare ]
+    before_action :set_chat, only: [ :show, :sync, :update, :destroy, :share, :unshare ]
 
     def index
       @chats = current_user.chats.order(created_at: :desc)
@@ -26,6 +26,10 @@ module Chats
 
     def show
       @message = @chat.messages.build
+    end
+
+    def sync
+      @question_id = @chat.messages.where(role: :user).maximum(:id)
     end
 
     def update
