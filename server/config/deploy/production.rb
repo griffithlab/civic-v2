@@ -1,7 +1,7 @@
 server "44.231.73.12", user: "ubuntu", roles: %w[web db app]
 
 set :branch, "release"
-set :rbenv_ruby, "4.0.1"
+set :rbenv_ruby, "4.0.10"
 
 set :rails_env, "production"
 

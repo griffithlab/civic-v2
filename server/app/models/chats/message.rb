@@ -2,14 +2,15 @@ module Chats
   class Message < ApplicationRecord
     self.table_name = "chats_messages"
 
-    acts_as_message tool_calls_foreign_key: :message_id,
-                    chat_class: "Chats::Chat",
-                    tool_call_class: "Chats::ToolCall",
-                    model_class: "Chats::Model"
+    acts_as_message chat_class: "Chats::Chat", chat_foreign_key: :chat_id
     has_many_attached :attachments
 
     after_create_commit :broadcast_message_append
-    after_update_commit :broadcast_message_replace
+    after_update_commit :broadcast_message_update
+
+    def visible_in_chat?
+      role == "user" || role == "tool" || (role == "assistant" && (content.present? || tool_call?))
+    end
 
     def to_partial_path
       "chats/messages/message"
@@ -23,9 +24,8 @@ module Chats
     end
 
     def broadcast_message_append
-      if role == "assistant"
-        broadcast_remove_to chat.user, chat, target: "typing_placeholder"
-      end
+      return unless visible_in_chat?
+      return if Chats::Chat.where(id: chat_id, deleted: true).exists?
 
       broadcast_append_to chat.user, chat,
         target: "messages",
@@ -33,21 +33,20 @@ module Chats
         locals: { message: self }
     end
 
-    def broadcast_message_replace
+    def broadcast_message_update
+      # RubyLLM first saves an empty assistant row, often before the browser
+      # subscribes. Turbo append inserts the completed row and deduplicates by id.
+      if role_before_last_save == "assistant" && content_before_last_save.blank? && finish_reason_before_last_save.nil?
+        return broadcast_message_append
+      end
+
+      return unless visible_in_chat?
+      return if Chats::Chat.where(id: chat_id, deleted: true).exists?
+
       broadcast_replace_to chat.user, chat,
         target: "message_#{id}",
         partial: "chats/messages/message",
         locals: { message: self }
-    end
-
-    private
-
-    def extract_content
-      if has_attribute?(:content_raw) && content_raw.present? && content_raw.is_a?(Hash)
-        content_raw.to_json
-      else
-        super
-      end
     end
   end
 end

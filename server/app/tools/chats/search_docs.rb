@@ -1,16 +1,16 @@
 module Chats
   class SearchDocs < RubyLLM::Tool
-    description "Searches the contents of the CIViC ReadTheDocs documentation"
-    param :query, desc: "Search query"
+    description "Searches CIViC curation documentation and publications"
+    parameter :query, type: :string, description: "Search query"
 
     def execute(query:)
-      embedding = RubyLLM.embed(query).vectors
+      embedding = Embeddings.embed(query)
 
-      documents = Chats::Document.nearest_neighbors(
+      documents = Document.nearest_neighbors(
         :embedding,
         embedding,
         distance: "cosine",
-      ).limit(4)
+      ).order(:id).limit(4)
 
       documents.map do |doc|
         link = if doc.document_source == "read_the_docs"

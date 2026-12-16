@@ -1,0 +1,3 @@
+<%= submit_tag "Send", id: "chat_send", disabled: true,
+    data: { composer_target: "send", pending: chat.response_pending? },
+    class: "px-4 sm:px-6 py-3 leading-6 border border-transparent rounded-xl bg-civic-purple enabled:hover:bg-civic-purple-dark text-white font-medium shadow-sm transition-colors cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed" %>

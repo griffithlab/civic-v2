@@ -1,16 +1,24 @@
-<%= turbo_stream_from current_user, @chat %>
+<%= turbo_stream_from current_user, @chat, data: {
+  controller: "chat-sync", action: "message->chat-sync#received",
+  chat_sync_url_value: sync_chats_chat_path(@chat), chat_sync_pending_value: @chat.response_pending?
+} %>
 
-<% content_for :title, "Chat" %>
+<% content_for :title, @chat.display_name %>
 
 <%# Header bar %>
-<div class="flex items-center justify-between px-6 py-3 border-b border-gray-200 bg-white shrink-0"
+<div class="flex items-center justify-between px-3 sm:px-6 py-3 border-b border-gray-200 bg-white shrink-0"
      data-controller="inline-edit" data-inline-edit-url-value="<%= chats_chat_path(@chat) %>">
-  <div class="flex items-center gap-3">
-    <div class="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center shrink-0">
-      <%= render "chats/shared/icons/beaker", css: "h-4 w-4 text-civic-purple" %>
-    </div>
-    <div>
-      <h1 class="font-semibold text-gray-800">
+  <div class="flex min-w-0 items-center gap-3 mr-2">
+    <button type="button"
+            class="lg:hidden p-2 -ml-1 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+            data-action="click->sidebar#toggle"
+            title="Open chats menu"
+            aria-label="Open chats menu">
+      <%= render "chats/shared/icons/menu", css: "h-5 w-5" %>
+    </button>
+    <%= render "chats/chats/mode_icon", chat: @chat %>
+    <div class="min-w-0">
+      <h1 class="truncate font-semibold text-gray-800">
         <span data-inline-edit-target="display"><%= render "chats/chats/header_name", chat: @chat %></span>
         <span data-inline-edit-target="form" class="hidden">
           <input type="text"
@@ -19,6 +27,7 @@
                  class="bg-gray-100 text-gray-800 text-sm font-semibold rounded px-2 py-1 border border-gray-300 focus:border-civic-purple focus:outline-none focus:ring-1 focus:ring-civic-purple" />
         </span>
       </h1>
+      <%= render "chats/chats/mode", chat: @chat %>
     </div>
   </div>
 
@@ -28,20 +37,17 @@
 
 <%# Messages area - scrollable %>
 <div class="flex-1 overflow-y-auto messages-container" data-controller="scroll">
-  <div id="messages" class="max-w-4xl mx-auto px-4 py-6 space-y-6">
-    <% messages = @chat.messages.where.not(id: nil) %>
-    <% messages.each do |message| %>
-      <%= render message %>
-    <% end %>
-    <% if messages.any? && messages.last.role == "user" %>
-      <%= render "chats/messages/typing_indicator" %>
-    <% end %>
+  <div id="messages" class="max-w-4xl mx-auto px-3 sm:px-4 py-4">
+    <%= render "chats/messages/list", chat: @chat %>
+  </div>
+  <div class="max-w-4xl mx-auto px-3 sm:px-4 pb-6">
+    <%= render "chats/chats/response_status", chat: @chat %>
   </div>
 </div>
 
 <%# Input area - fixed at bottom %>
 <div class="shrink-0 border-t border-gray-200 bg-white">
-  <div class="max-w-4xl mx-auto px-4 py-4">
+  <div class="max-w-4xl mx-auto px-3 sm:px-4 py-4">
     <%= render "chats/messages/form", chat: @chat, message: @message %>
     <%= render "chats/shared/disclaimer" %>
   </div>
