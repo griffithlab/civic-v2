@@ -5,6 +5,7 @@ class Chats::ChatNameJobTest < ActiveSupport::TestCase
   include ChatsLlmHelpers
 
   setup do
+    create_searchable_document
     @chat = users(:curator).chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER)
   end
 

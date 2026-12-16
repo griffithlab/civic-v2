@@ -13,13 +13,46 @@ class Chats::ChatJobTest < ActiveSupport::TestCase
 
     def execute(query:)
       on_call&.call
-      { contents: "Documentation for #{query}" }.to_json
+      [ { title: "Guide", link: "https://docs.civicdb.org/", contents: "Documentation for #{query}" } ].to_json
     end
   end
 
   setup do
+    @document = create_searchable_document
     @chat = users(:curator).chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER)
     @message = @chat.messages.create!(role: :user, content: "Question")
+  end
+
+  test "unindexed documentation stops curation and naming without a provider request" do
+    @document.update!(embedding: nil)
+    with_bedrock_stubs(Faraday::Adapter::Test::Stubs.new) do
+      Chats::ChatResponseJob.perform_now(@chat.id, @message.id)
+      Chats::ChatNameJob.perform_now(@chat.id, @message.content)
+    end
+    assert_match(/no documents are indexed/, @chat.reload.response_error)
+    refute @chat.response_pending?
+    assert_empty @chat.ruby_llm_usages
+    assert_equal [ @message ], @chat.messages.to_a
+  end
+
+  test "empty searches stop before a model can invent an answer" do
+    tool = DocumentationTool.new
+    def tool.execute(query:)
+      "[]"
+    end
+    stubs = Faraday::Adapter::Test::Stubs.new
+    stubs.post("/openai/v1/responses") do |env|
+      responses_stream_response(env, output: [
+        { type: "function_call", call_id: "empty", name: tool.name, arguments: { query: "missing" }.to_json },
+      ])
+    end
+    stub_const(Chats, :SearchDocs, tool) do
+      with_bedrock_stubs(stubs) { Chats::ChatResponseJob.perform_now(@chat.id, @message.id) }
+    end
+    assert_equal Chats::CurationSources::NO_RESULTS, @chat.reload.response_error
+    assert_equal 1, @chat.ruby_llm_usages.count
+    assert_equal "[]", @chat.messages.where(role: :tool).sole.content
+    refute @chat.response_pending?
   end
 
   test "redelivery after completion does not create another answer or usage record" do

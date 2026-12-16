@@ -5,16 +5,56 @@ class Chats::MessagesHelperTest < ActionView::TestCase
 
   test "structured JSON renders the existing answer and safe sources instead of raw JSON" do
     chat = users(:curator).chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER)
+    chat.messages.create!(role: :user, content: "Question")
+    chat.messages.create!(role: :tool, content: "[]")
+    chat.messages.create!(role: :tool, content: [ { title: "CIViC documentation", link: "https://docs.civicdb.org/" } ].to_json)
     message = chat.messages.create!(role: "assistant", content: {
-      answer_text: "**Answer** [1](https://docs.civicdb.org/) <script>alert(1)</script>",
-      sources_cited: [ { title: "CIViC documentation", link: "https://docs.civicdb.org/" }, { title: "Bad source", link: "javascript:alert(1)" } ],
+      answer_text: "**Answer** [1](https://docs.civicdb.org/#guide) <script>alert(1)</script>",
+      sources_cited: [ { title: "Invented title", link: "https://docs.civicdb.org/" }, { title: "Bad source", link: "https://example.com" } ],
     }.to_json)
     html = ApplicationController.render(partial: "chats/messages/message", locals: { message: message.reload })
     assert_includes html, "<strong>Answer</strong>"
     assert_includes html, "CIViC documentation"
+    refute_includes html, "Invented title"
     refute_includes html, "Bad source"
     refute_includes html, "<script>"
     refute_includes html, "sources_cited"
+  end
+
+  test "a saved answer cannot reuse a previous question's documents after an empty or failed search" do
+    chat = users(:curator).chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER)
+    source = { title: "Guide", link: "https://docs.civicdb.org/" }
+    chat.messages.create!(role: :user, content: "First question")
+    chat.messages.create!(role: :tool, content: [ source ].to_json)
+    chat.messages.create!(role: :assistant, content: { answer_text: "Supported", sources_cited: [ source ] }.to_json)
+    chat.messages.create!(role: :user, content: "Another question")
+    chat.messages.create!(role: :tool, content: "[]")
+    chat.messages.create!(role: :tool, content: "Search failed")
+    message = chat.messages.create!(role: :assistant, content: {
+      answer_text: "Invented quote [1](https://docs.civicdb.org/)",
+      sources_cited: [ source ],
+    }.to_json)
+    html = ApplicationController.render(partial: "chats/messages/list", locals: { chat: chat })
+    assert_includes html, "Supported"
+    assert_equal 1, Nokogiri::HTML.fragment(html).css(".sources-section").size
+    single = ApplicationController.render(partial: "chats/messages/message", locals: { message: message })
+    [ html, single ].each do |rendered|
+      assert_includes rendered, Chats::CurationSources::NO_RESULTS
+      refute_includes rendered, "Invented quote"
+    end
+  end
+
+  test "an inline citation must refer to a retrieved document" do
+    chat = users(:curator).chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER)
+    chat.messages.create!(role: :user, content: "Question")
+    chat.messages.create!(role: :tool, content: [ { title: "Guide", link: "https://docs.civicdb.org/" } ].to_json)
+    message = chat.messages.create!(role: :assistant, content: {
+      answer_text: "Invented quote [1](https://example.com/)",
+      sources_cited: [],
+    }.to_json)
+    html = ApplicationController.render(partial: "chats/messages/message", locals: { message: message })
+    assert_includes html, "citations could not be verified"
+    refute_includes html, "Invented quote"
   end
 
   test "MCP markdown and non-JSON tool errors still render safely" do

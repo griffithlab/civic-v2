@@ -113,6 +113,7 @@ class Chats::RateLimitControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "an in-flight answer rejects overlapping questions and accepts the next after completion" do
+    create_searchable_document
     chat = @user.chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER)
     question = chat.messages.create!(role: :user, content: "First question")
     stubs = Faraday::Adapter::Test::Stubs.new

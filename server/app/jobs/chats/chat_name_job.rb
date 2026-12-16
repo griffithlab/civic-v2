@@ -3,6 +3,7 @@ module Chats
     def perform(chat_id, content)
       chat = Chats::Chat.active.find_by(id: chat_id)
       return unless chat && chat.name.nil?
+      return if chat.curation? && !Document.searchable.exists?
 
       response = RubyLLM.chat(model: Models::TITLE, provider: Models::PROVIDER, protocol: Models::PROTOCOL)
         .ask(

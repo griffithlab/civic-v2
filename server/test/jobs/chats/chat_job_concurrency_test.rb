@@ -11,6 +11,7 @@ class Chats::ChatJobConcurrencyTest < ActiveSupport::TestCase
   setup do
     @chats = []
     @threads = []
+    @document = create_searchable_document
   end
 
   teardown do
@@ -19,6 +20,7 @@ class Chats::ChatJobConcurrencyTest < ActiveSupport::TestCase
       thread.join
     end
     @chats.each(&:destroy!)
+    @document.destroy!
   end
 
   test "overlapping deliveries wait and recheck before answering the same question" do

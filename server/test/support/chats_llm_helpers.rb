@@ -1,6 +1,11 @@
 require "faraday/adapter/test"
 
 module ChatsLlmHelpers
+  def create_searchable_document
+    Chats::Document.create!(title: "Guide", content: "Curation guidance.", content_hash: "fixture",
+      location: "guide.html", document_source: :read_the_docs, embedding: [ 1.0 ] + Array.new(1023, 0.0))
+  end
+
   def with_chat_models(environment)
     # Evaluate the real environment choices without changing Rails.env or
     # duplicating application model IDs in fixtures. Tool threads share this scope.

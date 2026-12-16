@@ -20,9 +20,7 @@
 <%# Messages area - scrollable, read only %>
 <div class="flex-1 overflow-y-auto messages-container" data-controller="scroll">
   <div id="messages" class="max-w-4xl mx-auto px-4 py-6 space-y-6">
-    <% @chat.messages.where.not(id: nil).each do |message| %>
-      <%= render message %>
-    <% end %>
+    <%= render "chats/messages/list", chat: @chat %>
   </div>
 </div>
 
