@@ -1,5 +1,6 @@
 <% sources = nil %>
 <% chat.messages.where.not(id: nil).each do |message| %>
+  <% next unless message.visible_in_chat? %>
   <% if chat.curation? %>
     <% sources = Chats::CurationSources.new if message.role == "user" %>
     <% sources&.add(message.content) if message.role == "tool" %>

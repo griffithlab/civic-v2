@@ -153,13 +153,39 @@ class Chats::ChatJobTest < ActiveSupport::TestCase
       assert_equal %w[pending-documentation pending-publications], results.map { |item| item.fetch("call_id") }.sort
       responses_stream_response(env, output: answer_output({ answer_text: "Final answer", sources_cited: [] }.to_json))
     end
-    stub_const(Chats, :SearchDocs, tool) do
-      with_bedrock_stubs(stubs) { Chats::ChatResponseJob.perform_now(@chat.id, @message.id) }
+    streams = capture_turbo_stream_broadcasts([ @chat.user, @chat ]) do
+      stub_const(Chats, :SearchDocs, tool) do
+        with_bedrock_stubs(stubs) { Chats::ChatResponseJob.perform_now(@chat.id, @message.id) }
+      end
     end
     assert_nil @chat.reload.response_error
     refute @chat.response_pending?
     assert_equal 2, @chat.messages.where(role: :tool).count
     assert_equal 2, @chat.ruby_llm_usages.count
+
+    # A client subscribing after the placeholder was created must still see
+    # both calls before either result, followed by the final response.
+    transcript = streams.select { |stream| stream["target"] == "messages" }
+    assert_equal %w[append append append append], transcript.map { |stream| stream["action"] }
+    assert_equal 2, transcript.first.css("details").size
+    assert_includes transcript.first.text, tool.name
+    assert_includes transcript.last.text, "Final answer"
+    history = ApplicationController.render(partial: "chats/messages/list", locals: { chat: @chat })
+    assert_equal Nokogiri::HTML.fragment(history).css(".message").drop(1).map { |node| node["id"] },
+      transcript.map { |stream| stream.at_css(".message")["id"] }
+  end
+
+  test "unfinished rows stay hidden and later edits replace their existing message" do
+    streams = capture_turbo_stream_broadcasts([ @chat.user, @chat ]) do
+      @chat.messages.create!(role: :system, content: "Internal instructions")
+      assistant = @chat.messages.create!(role: :assistant, content: "")
+      history = ApplicationController.render(partial: "chats/messages/list", locals: { chat: @chat })
+      assert_equal [ "message_#{@message.id}" ], Nokogiri::HTML.fragment(history).css(".message").map { |node| node["id"] }
+      assistant.update!(content: "Answer", finish_reason: "stop")
+      assistant.update!(content: "Corrected")
+    end
+    assert_equal %w[append replace], streams.map { |stream| stream["action"] }
+    assert_equal streams.first.at_css(".message")["id"], streams.last["target"]
   end
 
   test "incomplete empty and malformed curation answers show errors without losing usage" do
