@@ -164,6 +164,10 @@
 }
 
 /* Tool call details styling */
+details.tool-call-details[open] > summary .disclosure-arrow {
+  transform: rotate(180deg);
+}
+
 details.tool-call-details > summary,
 details.new-chat-dropdown > summary {
   cursor: pointer;

@@ -66,7 +66,30 @@ class Chats::MessagesHelperTest < ActionView::TestCase
     message = chat.messages.create!(role: "tool", content: "Lookup timed out <script>alert(1)</script>")
     html = ApplicationController.render(partial: "chats/messages/message", locals: { message: message })
     assert_includes html, "Lookup timed out"
+    assert_equal "Tool Result", Nokogiri::HTML.fragment(html).at_css("summary").css("span").map(&:text).join(" ")
     refute_includes html, "<script>"
+  end
+
+  test "collapsed calls and results keep the correct tool labels when parallel results arrive out of order" do
+    chat = users(:curator).chats.create!(model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER, chat_type: "mcp")
+    call = chat.messages.create!(role: :assistant, finish_reason: "tool_calls")
+    assertions = chat.messages.create!(role: :tool, content: "First result")
+    evidence = chat.messages.create!(role: :tool, content: "Second result")
+    RubyLLM::ActiveRecord::ToolCall.create!(message: call, result: evidence, tool_call_id: "evidence",
+      name: "get_variant_evidence", arguments: { query: "BRAF" })
+    RubyLLM::ActiveRecord::ToolCall.create!(message: call, result: assertions, tool_call_id: "assertions",
+      name: "get_variant_assertions", arguments: { query: "BRAF" })
+
+    html = ApplicationController.render(partial: "chats/messages/list", locals: { chat: chat })
+    dom = Nokogiri::HTML.fragment(html)
+    assert_empty dom.css("details[open]")
+    labels = dom.css("details summary").map { |summary| summary.css("span").map(&:text).join(" ") }
+    assert_equal [ "Variant assertions Call", "Variant evidence Call" ], labels.first(2).sort
+    assert_equal [ "Variant assertions Result", "Variant evidence Result" ], labels.drop(2)
+    assert_includes dom.at_css("details").text, "BRAF"
+    assert_equal "First result", dom.at_css("pre code").text
+    assert_equal "Curation document search", chat_tool_label(Chats::SearchDocs.new.name)
+    assert_equal "Gene summary", chat_tool_label("gene_summary")
   end
 
   test "malformed curation JSON is not exposed in the answer" do

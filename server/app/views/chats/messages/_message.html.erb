@@ -75,24 +75,15 @@
         <%= render "chats/shared/icons/gear", css: "h-5 w-5 text-white" %>
       </div>
       <div class="max-w-3xl flex-1 min-w-0">
-        <div class="flex items-center gap-2 mb-1">
-          <span class="text-sm font-semibold text-amber-600">Tool Result</span>
-          <time class="text-xs text-gray-400" datetime="<%= message.created_at&.iso8601 %>" data-controller="local-time"><%= message.created_at&.strftime("%I:%M %p") %></time>
-        </div>
         <details class="tool-call-details bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-          <summary class="flex items-center justify-between px-4 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer">
-            <div class="flex items-center gap-2">
-              <%= render "chats/shared/icons/gear", css: "h-4 w-4 text-amber-500" %>
-              <span class="text-sm font-medium text-amber-600">Tool Result</span>
-            </div>
-            <span class="text-xs text-gray-400">Click to expand</span>
+          <summary class="flex items-center gap-2 px-4 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer">
+            <span class="text-sm font-medium text-amber-700"><%= chat_tool_label(message.ruby_llm_parent_tool_call&.name) %></span>
+            <span class="text-xs text-gray-500">Result</span>
+            <time class="ml-auto text-xs text-gray-500 shrink-0" datetime="<%= message.created_at&.iso8601 %>" data-controller="local-time"><%= message.created_at&.strftime("%I:%M %p") %></time>
+            <%= render "chats/shared/icons/chevron_down", css: "disclosure-arrow h-4 w-4 shrink-0 text-amber-700" %>
           </summary>
           <div class="px-4 py-3 border-t border-gray-100 bg-gray-50">
-            <div id="message_<%= message.id %>_content" class="text-sm text-gray-700 whitespace-pre-wrap font-mono">
-              <code>
-                <%= chat_tool_content(message.content) %>
-              </code>
-            </div>
+            <pre id="message_<%= message.id %>_content" class="text-sm text-gray-700 whitespace-pre-wrap break-words"><code><%= chat_tool_content(message.content) %></code></pre>
           </div>
         </details>
       </div>

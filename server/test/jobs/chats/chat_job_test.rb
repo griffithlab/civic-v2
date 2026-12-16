@@ -169,6 +169,9 @@ class Chats::ChatJobTest < ActiveSupport::TestCase
     assert_equal %w[append append append append], transcript.map { |stream| stream["action"] }
     assert_equal 2, transcript.first.css("details").size
     assert_includes transcript.first.text, tool.name
+    call_label = transcript.first.at_css("summary span").text
+    refute_equal "Tool", call_label
+    assert_equal [ call_label, call_label ], transcript[1..2].map { |stream| stream.at_css("summary span").text }
     assert_includes transcript.last.text, "Final answer"
     history = ApplicationController.render(partial: "chats/messages/list", locals: { chat: @chat })
     assert_equal Nokogiri::HTML.fragment(history).css(".message").drop(1).map { |node| node["id"] },

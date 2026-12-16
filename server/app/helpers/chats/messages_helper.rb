@@ -36,6 +36,17 @@ module Chats::MessagesHelper
     nil
   end
 
+  def chat_tool_label(name)
+    case name
+    when "chats--search_docs" then "Curation document search"
+    when "search_civic" then "CIViC search"
+    when "get_variant_evidence" then "Variant evidence"
+    when "get_variant_assertions" then "Variant assertions"
+    else
+      name.to_s.tr("-", "_").humanize.presence || "Tool"
+    end
+  end
+
   def chat_tool_content(content)
     JSON.pretty_generate(JSON.parse(content.to_s))
   rescue JSON::ParserError
