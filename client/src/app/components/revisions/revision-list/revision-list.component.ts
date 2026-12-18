@@ -103,14 +103,24 @@ export class RevisionListComponent implements OnInit, OnChanges, OnDestroy {
     this.viewer$ = this.viewerService.viewer$
   }
 
-  ngOnChanges(_: SimpleChanges) {
+  ngOnChanges(changes: SimpleChanges) {
+    if (!changes.revisions) return
     this.untypedRevisions = this.revisions
-    this.selectedRevisionIds = []
+    // Keep selections for revisions that are still listed, so loading more
+    // revisions doesn't throw away what the curator already selected.
+    const listedIds = new Set((this.revisions ?? []).map((r) => r.id))
+    const kept = this.selectedRevisionIds.filter((id) => listedIds.has(id))
+    if (kept.length === this.selectedRevisionIds.length) return
+    this.selectedRevisionIds = kept
     if (this.queryRef) {
       this.queryRef.refetch({
         ids: this.selectedRevisionIds,
       })
     }
+  }
+
+  trackByRevisionId(_: number, revision: Revision): number {
+    return revision.id
   }
 
   ngOnInit(): void {
