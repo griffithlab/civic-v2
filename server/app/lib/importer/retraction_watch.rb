@@ -14,29 +14,53 @@ module Importer
 
     private
     def update_retraction_status
-      lines_by_pubmed_id = {}
+      notices_by_pubmed_id = Hash.new { |h, k| h[k] = {} }
       File.open(file_path, "r:ISO-8859-1") do |file|
         CSV.foreach(file, col_sep: ",", headers: true, liberal_parsing: true, encoding: "iso-8859-1:utf-8") do |line|
           parse_pubmed_ids(line).each do |pubmed_id|
-            lines_by_pubmed_id[pubmed_id] = pick_line(lines_by_pubmed_id[pubmed_id], line)
+            notices = notices_by_pubmed_id[pubmed_id]
+            notices[:last] = line
+            if STATUS_NOTICES.include?(line["RetractionNature"]) && newer_notice?(line, notices[:status])
+              notices[:status] = line
+            end
           end
         end
       end
 
       ActiveRecord::Base.transaction do
-        lines_by_pubmed_id.each do |pubmed_id, line|
-          process_line([ pubmed_id ], line)
+        notices_by_pubmed_id.each do |pubmed_id, notices|
+          process_line([ pubmed_id ], pick_line(notices[:status], notices[:last]))
         end
       end
     end
 
     # A paper can have several notices (e.g. an Expression of Concern and a
-    # later Retraction). Use one row per paper so the order of rows in the
-    # file can't flip its status: a Retraction wins, otherwise the last row.
-    def pick_line(current, line)
-      return line if current.nil?
-      return current if current["RetractionNature"] == "Retraction" && line["RetractionNature"] != "Retraction"
-      line
+    # later Retraction), so the order of rows in the file must not decide its
+    # status. The most recent Retraction or Reinstatement decides whether the
+    # paper is retracted; an Expression of Concern or Correction never
+    # overrides a Retraction. Otherwise the last row is used.
+    STATUS_NOTICES = [ "Retraction", "Reinstatement" ].freeze
+
+    def pick_line(status, last)
+      return last if status.nil?
+      return status if status["RetractionNature"] == "Retraction"
+      return status if last["RetractionNature"] == "Retraction"
+      last
+    end
+
+    def newer_notice?(line, current)
+      return true if current.nil?
+      line_date = notice_date(line)
+      current_date = notice_date(current)
+      return true if line_date.nil? || current_date.nil?
+      line_date >= current_date
+    end
+
+    def notice_date(line)
+      month, day, year = line["RetractionDate"].to_s.split(" ")[0].to_s.split("/").map(&:to_i)
+      Date.new(year, month, day)
+    rescue ArgumentError, TypeError
+      nil
     end
 
     def parse_pubmed_ids(line)
