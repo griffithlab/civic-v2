@@ -31,7 +31,7 @@ class RetractionWatchTest < ActiveSupport::TestCase
   end
 
   test "a later reinstatement resolves the retraction even with a more recent concern" do
-    reinstatement = [ "0", @source.citation_id, "Reinstatement", "12/1/2023 0:00", "Reinstated" ]
+    reinstatement = [ "0", @source.citation_id, "Reinstatement", "12/1/2023 0:00", "Réintégration" ]
     import(@retraction)
     flag = bot_flags.sole
 
@@ -42,7 +42,7 @@ class RetractionWatchTest < ActiveSupport::TestCase
       assert_equal "resolved", flag.reload.state
     end
     assert_equal Date.new(2023, 12, 1), @source.retraction_date.to_date
-    assert_equal "Reinstated", @source.retraction_reasons
+    assert_equal "Réintégration", @source.retraction_reasons
     assert_equal flag, bot_flags.sole
     @eid.reload.valid?
     assert_empty @eid.errors[:source_id]

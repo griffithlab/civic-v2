@@ -38,7 +38,7 @@ module Importer
     private
     def notices_by_pubmed_id
       notices = {}
-      CSV.foreach(file_path, headers: true, return_headers: true, liberal_parsing: true, encoding: "iso-8859-1:utf-8") do |line|
+      CSV.foreach(file_path, headers: true, return_headers: true, liberal_parsing: true, encoding: "UTF-8") do |line|
         if line.header_row?
           missing = REQUIRED_HEADERS - line.headers
           raise ArgumentError, "Missing Retraction Watch columns: #{missing.join(', ')}" if missing.any?
