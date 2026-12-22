@@ -81,7 +81,7 @@ export class RevisionsListAndFilterComponent implements OnDestroy, OnInit {
   preselectedRevisionStatus: Maybe<SelectableRevisionStatus> =
     this.selectableStatuses[0]
 
-  private defaultPageSize = 10
+  private defaultPageSize = 50
 
   refetchQueries: InternalRefetchQueryDescriptor[] = []
 
