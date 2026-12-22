@@ -4,8 +4,20 @@ module Importer
     RETRACTION_FLAG_TEXT = "Source has been marked as retracted by Retraction Watch"
     RESOLUTION_TEXT = "Source is no longer marked as retracted by Retraction Watch"
     REEVALUATION_FLAG_TEXT = "#{RESOLUTION_TEXT}. Re-evaluate EID for potential acceptance."
+    STATUS_NOTICES = %w[Retraction Reinstatement].freeze
 
-    Notice = Data.define(:nature, :date, :reasons)
+    Notice = Data.define(:nature, :date, :reasons) do
+      def priority
+        # The latest retraction or reinstatement decides status. Keep the retraction on a tie.
+        [
+          STATUS_NOTICES.include?(nature) ? 1 : 0,
+          date,
+          nature == "Retraction" ? 1 : 0,
+          nature,
+          reasons.to_s,
+        ]
+      end
+    end
 
     attr_reader :file_path
     def initialize(file_path)
@@ -34,7 +46,7 @@ module Importer
         date = DateTime.strptime(line["RetractionDate"].to_s, "%m/%d/%Y")
         notice = Notice.new(nature, date, line["Reason"].presence)
         pubmed_ids.each do |id|
-          notices[id] = notice
+          notices[id] = [ notices[id], notice ].compact.max_by(&:priority)
         end
       end
 

@@ -14,6 +14,70 @@ class RetractionWatchTest < ActiveSupport::TestCase
     @unrelated = [ "0", "991002", "Correction", "1/1/2025", "Other paper" ]
   end
 
+  test "a retraction wins in either order without resolving and reopening flags on reimport" do
+    import(@retraction, @concern)
+    assert_equal "Retraction", @source.reload.retraction_nature
+    assert_equal Date.new(2023, 11, 1), @source.retraction_date.to_date
+    assert_equal "Retraction reason", @source.retraction_reasons
+    flag = bot_flags.sole
+
+    import(@concern, @retraction)
+    import(@concern, @retraction)
+    assert_equal "Retraction", @source.reload.retraction_nature
+    assert_equal flag, bot_flags.sole
+    assert_equal "open", flag.reload.state
+    @eid.reload.valid?
+    assert_includes @eid.errors[:source_id], "Source has been marked as retracted by Retraction Watch."
+  end
+
+  test "a later reinstatement resolves the retraction even with a more recent concern" do
+    reinstatement = [ "0", @source.citation_id, "Reinstatement", "12/1/2023 0:00", "Reinstated" ]
+    import(@retraction)
+    flag = bot_flags.sole
+
+    rows = [ @retraction, reinstatement, @concern ]
+    [ rows, rows.reverse ].each do |notices|
+      import(*notices)
+      assert_equal "Reinstatement", @source.reload.retraction_nature
+      assert_equal "resolved", flag.reload.state
+    end
+    assert_equal Date.new(2023, 12, 1), @source.retraction_date.to_date
+    assert_equal "Reinstated", @source.retraction_reasons
+    assert_equal flag, bot_flags.sole
+    @eid.reload.valid?
+    assert_empty @eid.errors[:source_id]
+  end
+
+  test "a retraction wins against earlier and same-day reinstatements in either order" do
+    [ "10/1/2023", "11/1/2023" ].each do |date|
+      reinstatement = [ "0", @source.citation_id, "Reinstatement", date, "Reinstated" ]
+      [ @retraction, reinstatement ].permutation.each do |rows|
+        import(*rows)
+        assert_equal "Retraction", @source.reload.retraction_nature
+        assert_equal "open", bot_flags.sole.state
+      end
+    end
+  end
+
+  test "uses the latest notice of equal priority across both PMID columns" do
+    correction = [ @source.citation_id, "0", "Correction", "12/15/2024", "Corrected" ]
+    import(correction, @concern)
+    assert @source.reload.retracted
+    assert_equal "Correction", @source.retraction_nature
+    assert_equal Date.new(2024, 12, 15), @source.retraction_date.to_date
+    assert_equal "Corrected", @source.retraction_reasons
+    assert_empty bot_flags
+  end
+
+  test "same-day retractions keep the same reason regardless of row order" do
+    other = @retraction.dup
+    other[4] = "Another reason"
+    import(@retraction, other)
+    reason = @source.reload.retraction_reasons
+    import(other, @retraction)
+    assert_equal reason, @source.reload.retraction_reasons
+  end
+
   test "a downgrade resolves only the bot retraction flag and requests reevaluation once for rejected evidence" do
     @eid.update!(status: "rejected")
     import(@retraction)
