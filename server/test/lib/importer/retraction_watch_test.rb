@@ -116,6 +116,18 @@ class RetractionWatchTest < ActiveSupport::TestCase
     assert_empty bot_flags
   end
 
+  test "an empty or malformed feed cannot clear an existing retraction" do
+    import(@retraction)
+    assert_raises(ArgumentError) { import }
+    assert_raises(ArgumentError) { import(@unrelated, headers: HEADERS - [ "RetractionPubMedID" ]) }
+    assert_raises(ArgumentError) { import([ "0", "0", "Correction", "1/1/2025", "" ]) }
+    assert_raises(ArgumentError) { import([ "0", "invalid", "Correction", "1/1/2025", "" ]) }
+    assert_raises(ArgumentError) { import([ "0", @source.citation_id, nil, "1/1/2025", "" ]) }
+    assert_raises(ArgumentError) { import([ "0", @source.citation_id, "Correction", "invalid", "" ]) }
+    assert_equal "Retraction", @source.reload.retraction_nature
+    assert_equal "open", bot_flags.sole.state
+  end
+
   test "a failed flag resolution rolls back both removed sources and updates" do
     # Ensure find_each writes the other source before reaching the failing resolution.
     other = Source.create!(id: @source.id - 1, citation_id: @unrelated[1], source_type: "PubMed")

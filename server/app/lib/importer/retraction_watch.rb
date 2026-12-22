@@ -5,6 +5,7 @@ module Importer
     RESOLUTION_TEXT = "Source is no longer marked as retracted by Retraction Watch"
     REEVALUATION_FLAG_TEXT = "#{RESOLUTION_TEXT}. Re-evaluate EID for potential acceptance."
     STATUS_NOTICES = %w[Retraction Reinstatement].freeze
+    REQUIRED_HEADERS = %w[RetractionPubMedID OriginalPaperPubMedID RetractionNature RetractionDate Reason]
 
     Notice = Data.define(:nature, :date, :reasons) do
       def priority
@@ -37,11 +38,18 @@ module Importer
     private
     def notices_by_pubmed_id
       notices = {}
-      CSV.foreach(file_path, headers: true, liberal_parsing: true, encoding: "iso-8859-1:utf-8") do |line|
+      CSV.foreach(file_path, headers: true, return_headers: true, liberal_parsing: true, encoding: "iso-8859-1:utf-8") do |line|
+        if line.header_row?
+          missing = REQUIRED_HEADERS - line.headers
+          raise ArgumentError, "Missing Retraction Watch columns: #{missing.join(', ')}" if missing.any?
+          next
+        end
+
         pubmed_ids = parse_pubmed_ids(line)
         next if pubmed_ids.empty?
 
         nature = line["RetractionNature"].to_s.strip
+        raise ArgumentError, "Missing Retraction Watch notice type" if nature.empty?
 
         date = DateTime.strptime(line["RetractionDate"].to_s, "%m/%d/%Y")
         notice = Notice.new(nature, date, line["Reason"].presence)
@@ -49,17 +57,19 @@ module Importer
           notices[id] = [ notices[id], notice ].compact.max_by(&:priority)
         end
       end
+      raise ArgumentError, "No PubMed IDs in Retraction Watch feed" if notices.empty?
 
       notices
     end
 
     def parse_pubmed_ids(line)
-      pubmed_ids = [ "RetractionPubMedID", "OriginalPaperPubMedID" ].map do |key|
-        if line[key].present? && line[key] != "0"
-          line[key]
-        end
+      [ "RetractionPubMedID", "OriginalPaperPubMedID" ].filter_map do |key|
+        id = line[key].to_s.strip
+        next if id.empty? || id == "0"
+        raise ArgumentError, "Invalid Retraction Watch PubMed ID: #{id}" unless id.match?(/\A\d+\z/)
+
+        id
       end
-      pubmed_ids.compact
     end
 
     def update_retraction_status(source, notice)
