@@ -14,15 +14,53 @@ module Importer
 
     private
     def update_retraction_status
-      ActiveRecord::Base.transaction do
-        File.open(file_path, "r:ISO-8859-1") do |file|
-          CSV.foreach(file, col_sep: ",", headers: true, liberal_parsing: true, encoding: "iso-8859-1:utf-8") do |line|
-            pubmed_ids = parse_pubmed_ids(line)
-            next unless pubmed_ids.size > 0
-            process_line(pubmed_ids, line)
+      notices_by_pubmed_id = Hash.new { |h, k| h[k] = {} }
+      File.open(file_path, "r:ISO-8859-1") do |file|
+        CSV.foreach(file, col_sep: ",", headers: true, liberal_parsing: true, encoding: "iso-8859-1:utf-8") do |line|
+          parse_pubmed_ids(line).each do |pubmed_id|
+            notices = notices_by_pubmed_id[pubmed_id]
+            notices[:last] = line
+            if STATUS_NOTICES.include?(line["RetractionNature"]) && newer_notice?(line, notices[:status])
+              notices[:status] = line
+            end
           end
         end
       end
+
+      ActiveRecord::Base.transaction do
+        notices_by_pubmed_id.each do |pubmed_id, notices|
+          process_line([ pubmed_id ], pick_line(notices[:status], notices[:last]))
+        end
+      end
+    end
+
+    # A paper can have several notices (e.g. an Expression of Concern and a
+    # later Retraction), so the order of rows in the file must not decide its
+    # status. The most recent Retraction or Reinstatement decides whether the
+    # paper is retracted; an Expression of Concern or Correction never
+    # overrides a Retraction. Otherwise the last row is used.
+    STATUS_NOTICES = [ "Retraction", "Reinstatement" ].freeze
+
+    def pick_line(status, last)
+      return last if status.nil?
+      return status if status["RetractionNature"] == "Retraction"
+      return status if last["RetractionNature"] == "Retraction"
+      last
+    end
+
+    def newer_notice?(line, current)
+      return true if current.nil?
+      line_date = notice_date(line)
+      current_date = notice_date(current)
+      return true if line_date.nil? || current_date.nil?
+      line_date >= current_date
+    end
+
+    def notice_date(line)
+      month, day, year = line["RetractionDate"].to_s.split(" ")[0].to_s.split("/").map(&:to_i)
+      Date.new(year, month, day)
+    rescue ArgumentError, TypeError
+      nil
     end
 
     def parse_pubmed_ids(line)
@@ -80,7 +118,7 @@ module Importer
       original_flag_text = "Source has been marked as retracted by Retraction Watch"
       resolving_text = "Source is no longer marked as retracted by Retraction Watch"
       source.evidence_items.each do |obj|
-        obj.flags.select { |f| f.state == "open" && f.open_activity.note == text && f.open_activity.user_id == civicbot_user_id }.each do |flag|
+        obj.flags.select { |f| f.state == "open" && f.open_activity.note == original_flag_text && f.open_activity.user_id == civicbot_user_id }.each do |flag|
           cmd = Activities::ResolveFlag.new(
             flag: flag,
             resolving_user: civicbot_user,
