@@ -21,7 +21,7 @@
       class="revision-list"
       *ngIf="revisions && revisions.length > 0; else noRevisions">
       <nz-collapse-panel
-        *ngFor="let revision of untypedRevisions"
+        *ngFor="let revision of untypedRevisions; trackBy: trackByRevisionId"
         [nzHeader]="revCardHeaderTitle"
         [nzExtra]="revCardHeaderExtra"
         [nzActive]="true">
@@ -490,6 +490,7 @@
                       nz-checkbox
                       nz-tooltip
                       nzTooltipTitle="Select Revision for Acceptance/Rejection"
+                      [nzChecked]="selectedRevisionIds.includes(revision.id)"
                       (nzCheckedChange)="
                         onRevisionCheckboxClicked($event, revision.id)
                       "></label>
