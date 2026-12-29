@@ -233,7 +233,7 @@ module Types::Entities
     end
 
     def total_points(evaluations:, evaluation_method:)
-      if evaluation_method == 'all_strength'
+      if evaluation_method == "all_strength"
         total = 0
         evaluations.each do |evaluation|
           if evaluation.evaluation == "met"
@@ -252,16 +252,16 @@ module Types::Entities
     end
 
     def predicted_significance(total_points:, clinical_significances:, evaluation_method:)
-      if evaluation_method == 'all_strength'
+      if evaluation_method == "all_strength"
         if clinical_significances
           if clinical_significances.include?(total_points.to_s)
             return clinical_significances[total_points.to_s]
           end
-          largest_clinical_significance = Array(clinical_significances).reduce{|max, current| current.first.to_i > max.first.to_i ? current : max}
+          largest_clinical_significance = Array(clinical_significances).reduce { |max, current| current.first.to_i > max.first.to_i ? current : max }
           if points > largest_clinical_significance.first.to_i
             return largest_clinical_significance.second
           end
-          smallest_clinical_significance = clinical_significances.reduce{|min, current| current.first.to_i < min.first.to_i ? current : min}
+          smallest_clinical_significance = clinical_significances.reduce { |min, current| current.first.to_i < min.first.to_i ? current : min }
           if points < smallest_clinical_significance.first.to_i
             return smallest_clinical_significance.second
           end
