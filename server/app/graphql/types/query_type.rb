@@ -46,9 +46,7 @@ module Types
 
     field :contributors, resolver: Resolvers::Contributors
 
-    unless Rails.env.headless?
-      field :search, resolver: Resolvers::Quicksearch
-    end
+    field :search, resolver: Resolvers::Quicksearch
 
     field :news_items, resolver: Resolvers::NewsItems
 

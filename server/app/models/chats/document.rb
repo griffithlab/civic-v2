@@ -4,5 +4,7 @@ module Chats
 
     has_neighbors :embedding
     enum :document_source, [ :read_the_docs, :publication ]
+
+    scope :searchable, -> { where.not(embedding: nil) }
   end
 end

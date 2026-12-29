@@ -36,7 +36,7 @@ class User < ActiveRecord::Base
 
   has_many :comment_mentions, foreign_key: :user_id, class_name: "UserMention"
 
-  has_many :chats, class_name: "Chats::Chat"
+  has_many :chats, -> { where(deleted: false) }, class_name: "Chats::Chat"
 
   enum :area_of_expertise, [ "Patient Advocate", "Clinical Scientist", "Research Scientist" ]
   enum :role, [ "curator", "editor", "admin" ]
@@ -48,8 +48,8 @@ class User < ActiveRecord::Base
   after_create :assign_default_username
 
   has_one_attached :profile_image
-  validates :profile_image, content_type: [ "image/png", "image/jpg", "image/jpeg" ],
-    size: { less_than: 5.megabytes, message: "Image must be smaller than 15MB" }
+  validates :profile_image, content_type: [ "image/png", "image/jpeg" ],
+    size: { less_than: 5.megabytes }
 
   def self.create_from_omniauth(auth_hash, authorization)
     auth_provider_adaptor(auth_hash["provider"]).create_from_omniauth(auth_hash).tap do |user|

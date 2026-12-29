@@ -21,19 +21,18 @@ module Chats
             # no content changes, dont update embedding
           else
             puts("Updating changed document: #{title}")
-            response = RubyLLM.embed(text_content)
-            existing_document.embedding = response.vectors
+            existing_document.embedding = Chats::Embeddings.embed(text_content)
             existing_document.content = text_content
             existing_document.content_hash = text_digest
             existing_document.save!
           end
         else
           puts("Creating new document: #{title}")
-          response = RubyLLM.embed(text_content)
+          embedding = Chats::Embeddings.embed(text_content)
           Chats::Document.create!(
             content: text_content,
             title: title,
-            embedding: response.vectors,
+            embedding: embedding,
             location: location,
             document_source: :read_the_docs,
             content_hash: text_digest,

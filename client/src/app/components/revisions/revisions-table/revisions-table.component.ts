@@ -216,7 +216,7 @@ export class CvcRevisionsTableComponent implements OnInit, OnChanges {
 
           // need to send a followup 'false' here or else
           // ng won't interpret subsequent 'true' events as changes
-          setInterval(() => this.noMoreRows$.next(false))
+          setTimeout(() => this.noMoreRows$.next(false))
         }
       })
   } // ngOnInit()

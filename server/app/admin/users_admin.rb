@@ -12,6 +12,7 @@ Trestle.resource(:users) do
       scope role.capitalize.pluralize, -> { User.where(role: role) }
     end
     scope "Admins and Editors", -> { User.where(role: [ "admin", "editor" ]) }
+    scope "Chat Limit Exempt", -> { User.where(chat_rate_limit_exempt: true) }
   end
 
   search do |q|
@@ -35,6 +36,7 @@ Trestle.resource(:users) do
     column :role do |user|
       status_tag(user.role)
     end
+    column :chat_rate_limit_exempt
   end
 
   # Customize the form fields shown on the new/edit views.
@@ -60,6 +62,8 @@ Trestle.resource(:users) do
       col(sm: 5) { email_field :email }
       col(sm: 5) { url_field :url }
     end
+
+    check_box :chat_rate_limit_exempt, label: "Exempt from Chat Rate Limit"
 
     text_area :bio
 

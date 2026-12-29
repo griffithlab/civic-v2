@@ -1,6 +1,5 @@
 <div class="group relative" data-controller="inline-edit" data-inline-edit-url-value="<%= chats_chat_path(chat) %>">
-  <% chat_prefix = chat.mcp? ? "MCP" : "Curation" %>
-  <% chat_tooltip = "#{chat_prefix}: #{chat.display_name}" %>
+  <% chat_tooltip = "#{chat.mode_name}: #{chat.display_name}" %>
   <%= link_to chats_chat_path(chat),
         id: "sidebar_chat_#{chat.id}",
         title: chat_tooltip,

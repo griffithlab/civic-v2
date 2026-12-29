@@ -1,7 +1,7 @@
 server "staging.civicdb.org", user: "ubuntu", roles: %w[web db app]
 
 set :branch, "staging"
-set :rbenv_ruby, "4.0.3"
+set :rbenv_ruby, "4.0.10"
 
 set :rails_env, "staging"
 
