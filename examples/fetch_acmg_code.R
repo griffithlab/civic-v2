@@ -1,4 +1,4 @@
-install.packages(c("ghql", "jsonlite", "dplyr"), repos="https://cloud.r-project.org")
+install.packages(c("ghql", "jsonlite", "dplyr"), repos = Sys.getenv("RSPM", "https://cran.r-project.org"))
 library(ghql)
 library(jsonlite)
 library(dplyr)
