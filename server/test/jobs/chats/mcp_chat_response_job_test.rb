@@ -67,19 +67,77 @@ class Chats::McpChatResponseJobTest < ActiveSupport::TestCase
       options = failure == :tool_timeout ? {} : { failure => true }
       state = stub_civic_mcp(stubs, **options) { raise Faraday::TimeoutError, "tool timed out" }
       if failure == :tool_timeout
+        requests = 0
         stubs.post("/v1/responses") do |env|
-          responses_stream_response(env, output: [ { type: "function_call", call_id: "timeout", name: "search_civic", arguments: { query: "BRAF" }.to_json } ])
+          requests += 1
+          assert_equal 1, requests, "A timeout must stop the turn before another model request"
+          responses_stream_response(env, output: [ search_call("timeout", "BRAF") ])
         end
       end
       with_openai_stubs(stubs) do
         chat, question = new_question
         Chats::McpChatResponseJob.perform_now(chat.id, question.id)
-        assert chat.reload.response_error.present?
+        assert_match(/temporarily unavailable/, chat.reload.response_error)
         refute chat.response_pending?
         assert_equal(failure == :tool_timeout ? 1 : 0, chat.ruby_llm_usages.count)
       end
       assert_equal 1, state[:closes]
     end
+  end
+
+  test "a successful parallel search survives a correctable argument error" do
+    stubs = Faraday::Adapter::Test::Stubs.new
+    state = stub_civic_mcp(stubs) do |arguments|
+      query = arguments.fetch("query")
+      if query.is_a?(String)
+        { content: [ { type: "text", text: "Result for #{query}" } ] }
+      else
+        { isError: true, content: [ { type: "text", text: "Expected a string" } ] }
+      end
+    end
+    stubs.post("/v1/responses") do |env|
+      responses_stream_response(env, output: [ search_call("first", "BRAF"), search_call("bad", 123) ])
+    end
+    stubs.post("/v1/responses") do |env|
+      assert_includes env.body, "Result for BRAF"
+      assert_includes env.body, "Expected a string"
+      responses_stream_response(env, output: [ search_call("fixed", "KRAS") ])
+    end
+    stubs.post("/v1/responses") do |env|
+      assert_includes env.body, "Result for KRAS"
+      responses_stream_response(env, output: answer_output("Answer from both searches"))
+    end
+
+    with_openai_stubs(stubs) do
+      chat, question = new_question
+      Chats::McpChatResponseJob.perform_now(chat.id, question.id)
+      assert_nil chat.reload.response_error
+      assert_equal "Answer from both searches", chat.messages.last.content
+      assert_equal 3, chat.ruby_llm_usages.count
+    end
+    assert_equal 1, state[:closes]
+  end
+
+  test "repeated searches stop at the round limit and close the session" do
+    stubs = Faraday::Adapter::Test::Stubs.new
+    state = stub_civic_mcp(stubs)
+    requests = 0
+    stubs.post("/v1/responses") do |env|
+      requests += 1
+      assert_operator requests, :<=, Chats::McpChatResponseJob::MAX_TOOL_ROUNDS
+      responses_stream_response(env, output: [ search_call("repeated", "BRAF") ])
+    end
+
+    with_openai_stubs(stubs) do
+      chat, question = new_question
+      Chats::McpChatResponseJob.perform_now(chat.id, question.id)
+      assert_match(/search reached its limit/, chat.reload.response_error)
+      refute chat.response_pending?
+      assert_equal Chats::McpChatResponseJob::MAX_TOOL_ROUNDS, requests
+      assert_equal requests, chat.ruby_llm_usages.count
+      assert_equal requests, chat.messages.where(role: :tool).count
+    end
+    assert_equal 1, state[:closes]
   end
 
   test "blank answers fail and cleanup errors do not hide completed answers" do
@@ -124,6 +182,10 @@ class Chats::McpChatResponseJobTest < ActiveSupport::TestCase
   end
 
   private
+
+  def search_call(id, query)
+    { type: "function_call", call_id: id, name: "search_civic", arguments: { query: query }.to_json }
+  end
 
   def new_question
     chat = users(:curator).chats.create!(chat_type: "mcp", model: Chats::Models::ANSWER, provider: Chats::Models::PROVIDER)

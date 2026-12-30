@@ -32,7 +32,7 @@ module ChatsLlmHelpers
     end
     RubyLLM.config.bedrock_credential_provider = Aws::Credentials.new("TESTKEY", "test-secret", "test-session")
     RubyLLM.config.bedrock_region = "us-west-2"
-    RubyLLM.config.bedrock_mantle_api_base = "https://bedrock-mantle.us-west-2.api.aws/openai"
+    RubyLLM.config.bedrock_mantle_api_base = "https://bedrock-mantle.us-west-2.api.aws"
     RubyLLM.config.openai_api_key = "fixture-openai-key"
     RubyLLM.models.load_from_json
     with_chat_models(environment) { yield }
@@ -48,7 +48,7 @@ module ChatsLlmHelpers
     }.to_json ]
   end
 
-  def responses_stream_response(env, output:, reason: nil)
+  def responses_stream_response(env, output:, reason: nil, disconnect: false)
     response = JSON.parse(responses_response(output: output).last)
     response.merge!("status" => "incomplete", "incomplete_details" => { "reason" => reason }) if reason
     events = output.each_with_index.flat_map do |item, index|
@@ -63,7 +63,7 @@ module ChatsLlmHelpers
         end
       end
     end
-    events << { type: "response.#{response.fetch('status')}", response: response }
+    events << { type: "response.#{response.fetch('status')}", response: response } unless disconnect
     bytes = 0
     events.each do |event|
       chunk = "event: #{event.fetch(:type)}\ndata: #{event.to_json}\n\n"

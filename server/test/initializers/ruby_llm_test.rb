@@ -47,7 +47,7 @@ class RubyLlmInitializerTest < ActiveSupport::TestCase
         assert_equal "mantle_responses", config.fetch("protocol")
         assert_equal "BedrockCredentials", config.fetch("aws")
         assert_nil config.fetch("key")
-        assert_equal "https://bedrock-mantle.us-west-2.api.aws/openai", config.fetch("mantle")
+        assert_equal "https://bedrock-mantle.us-west-2.api.aws", config.fetch("mantle")
       else
         assert_equal "openai", config.fetch("provider")
         assert_equal "gpt-5.6-terra", config.fetch("model")
@@ -68,7 +68,7 @@ class RubyLlmInitializerTest < ActiveSupport::TestCase
     assert status.success?, error
     config = JSON.parse(output)
     assert_nil config.fetch("key")
-    assert_equal "https://bedrock-mantle.us-east-1.api.aws/openai", config.fetch("mantle")
+    assert_equal "https://bedrock-mantle.us-east-1.api.aws", config.fetch("mantle")
   end
 
   test "test boot does not install an AWS credential provider" do
