@@ -125,7 +125,7 @@ gem "redis", "~> 6.1"
 
 gem "benchmark", "~> 0.5.0"
 # LLM chat
-gem "ruby_llm", "2.1.1"
+gem "ruby_llm", "2.3.0"
 gem "neighbor", "~> 1.2.1"
 gem "pdf-reader", "~> 2.15"
 gem "turbo-rails"

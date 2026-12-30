@@ -31,6 +31,9 @@ module Chats
       return unless chat && chat.pending_response_message&.id == message_id
 
       begin
+        # A crashed worker releases its advisory lock before its RubyLLM claim expires.
+        return retry_job(wait: 1.minute) if chat.running?
+
         decision = RateLimit.check(chat.user)
         raise Stopped, decision.message if decision.exceeded?
 
@@ -49,6 +52,10 @@ module Chats
           end
 
         response = answer(chat)
+        # If another process acquired the claim, complete returned the latest
+        # message without answering. Leave that process's response status alone.
+        return retry_job(wait: 1.minute) if chat.running?
+
         if response&.finish_reason.to_s == "max_tokens"
           raise Stopped, "The answer reached its length limit before completing. Please try a narrower question."
         end

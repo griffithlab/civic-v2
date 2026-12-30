@@ -54,7 +54,7 @@ class Chats::IngestionTest < ActiveSupport::TestCase
       File.write(File.join(directory, "guide.html"), "<html><body>Updated guidance.</body></html>")
       with_bedrock_stubs(stubs) do
         assert_no_changes -> { document.reload.attributes } do
-          assert_raises(Faraday::TimeoutError) do
+          assert_raises(RubyLLM::ConnectionError) do
             capture_io { Chats::IngestReadTheDocs.call("#{directory}/") }
           end
         end
