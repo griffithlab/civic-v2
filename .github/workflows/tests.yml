@@ -59,6 +59,8 @@ jobs:
 
       - name: 'Setup elasticsearch'
         uses: ankane/setup-elasticsearch@31ef32c3c8f64eb06167398f88ca6582fd2aad6d # v1
+        with:
+          elasticsearch-version: "8.19"
 
       - name: 'Setup Ruby'
         uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1

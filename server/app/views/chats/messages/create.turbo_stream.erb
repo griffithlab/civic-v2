@@ -1,5 +1,5 @@
-<%= turbo_stream.append "messages" do %>
-  <%= render "chats/messages/typing_indicator" %>
+<%= turbo_stream.replace "response_status" do %>
+  <%= render "chats/chats/response_status", chat: @chat %>
 <% end %>
 
 <%= turbo_stream.replace "new_message" do %>

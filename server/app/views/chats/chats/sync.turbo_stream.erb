@@ -1,0 +1,8 @@
+<%# Replay only the latest turn. Turbo append deduplicates existing rows by id. %>
+<% if @question_id %>
+  <%= turbo_stream.append "messages" do %>
+    <%= render "chats/messages/list", chat: @chat, messages: @chat.messages.where(id: @question_id..) %>
+  <% end %>
+<% end %>
+<%= turbo_stream.replace "response_status", partial: "chats/chats/response_status", locals: { chat: @chat } %>
+<%= turbo_stream.replace "chat_send", partial: "chats/messages/submit", locals: { chat: @chat } %>

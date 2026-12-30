@@ -1,7 +1,6 @@
-<% chat_prefix = chat.mcp? ? "MCP" : "Curation" %>
 <%= link_to chats_chat_path(chat),
       id: "index_chat_#{chat.id}",
-      title: "#{chat_prefix}: #{chat.display_name}",
+      title: "#{chat.mode_name}: #{chat.display_name}",
       class: "block bg-white rounded-xl p-4 shadow-sm border border-gray-200 hover:border-civic-purple hover:shadow-md transition-all" do %>
   <div class="flex items-center justify-between">
     <div class="flex items-center gap-3">
@@ -19,6 +18,6 @@
         <div class="text-sm text-gray-500"><%= chat.messages.count %> messages</div>
       </div>
     </div>
-    <div class="text-sm text-gray-400"><%= chat.created_at.strftime("%b %d, %I:%M %p") %></div>
+    <time class="text-sm text-gray-400" datetime="<%= chat.created_at.iso8601 %>" data-controller="local-time" data-local-time-format-value="datetime"><%= chat.created_at.strftime("%b %d, %I:%M %p") %></time>
   </div>
 <% end %>

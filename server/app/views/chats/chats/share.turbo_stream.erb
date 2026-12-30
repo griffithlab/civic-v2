@@ -1,3 +1,5 @@
+<%= turbo_stream.replace "chat_mode_#{@chat.id}", partial: "chats/chats/mode", locals: { chat: @chat } %>
+
 <%# Replace both header and sidebar menus with updated state (now showing Copy Link + Unshare) %>
 <%= turbo_stream.replace "chat_menu_header_#{@chat.id}" do %>
   <%= render "chats/chats/chat_menu", chat: @chat %>

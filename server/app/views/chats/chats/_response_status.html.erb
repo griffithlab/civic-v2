@@ -1,0 +1,7 @@
+<div id="response_status" role="status" aria-live="polite">
+  <% if chat.response_error.present? %>
+    <p class="rounded-lg bg-red-50 p-3 text-sm text-red-700"><%= chat.response_error %></p>
+  <% elsif chat.response_pending? %>
+    <%= render "chats/messages/typing_indicator" %>
+  <% end %>
+</div>

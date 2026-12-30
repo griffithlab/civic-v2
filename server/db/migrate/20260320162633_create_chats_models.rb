@@ -25,10 +25,7 @@ class CreateChatsModels < ActiveRecord::Migration[8.0]
       t.index :modalities, using: :gin
     end
 
-    # Load models from JSON
-    say_with_time "Loading models from models.json" do
-      RubyLLM.models.load_from_json!
-      Chats::Model.save_to_database
-    end
+    # Load registry data explicitly after migrating; this must also run after
+    # the RubyLLM 1.x application model classes have been removed.
   end
 end

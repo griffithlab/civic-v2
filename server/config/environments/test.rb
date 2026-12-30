@@ -26,6 +26,8 @@ Rails.application.configure do
   config.consider_all_requests_local       = true
   config.action_controller.perform_caching = false
   config.cache_store = :null_store
+  # Keep request counters active without depending on a Redis service in tests.
+  config.x.api_rate_limit_store = :memory_store
 
   config.action_dispatch.show_exceptions = :all
 
