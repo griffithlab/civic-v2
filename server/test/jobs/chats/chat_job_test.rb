@@ -4,6 +4,7 @@ require_relative "../../support/chats_llm_helpers"
 
 class Chats::ChatJobTest < ActiveSupport::TestCase
   include ChatsLlmHelpers
+  include ActiveJob::TestHelper
   include Turbo::Broadcastable::TestHelper
 
   class DocumentationTool < RubyLLM::Tool
@@ -114,6 +115,52 @@ class Chats::ChatJobTest < ActiveSupport::TestCase
       refute @chat.response_pending?
       refute @chat.messages.where(role: :assistant).where.missing(:ruby_llm_tool_calls).exists?
     end
+  end
+
+  test "redelivery leaves a claimed reply alone and answers once after the claim expires" do
+    placeholder = @chat.messages.create!(role: :assistant, content: "")
+    stubs = Faraday::Adapter::Test::Stubs.new
+    requests = 0
+    stubs.post("/v1/responses") do |env|
+      requests += 1
+      responses_stream_response(env, output: answer_output({ answer_text: "Recovered", sources_cited: [] }.to_json))
+    end
+
+    with_openai_stubs(stubs) do
+      freeze_time do
+        @chat.update!(claim_token: "other-worker", claimed_until: 45.seconds.from_now)
+        assert_enqueued_with(job: Chats::ChatResponseJob, args: [ @chat.id, @message.id ], at: 1.minute.from_now) do
+          Chats::ChatResponseJob.perform_now(@chat.id, @message.id)
+        end
+        assert_equal 0, requests
+        assert_nil @chat.reload.response_error
+        assert @chat.messages.exists?(placeholder.id)
+      end
+
+      travel 1.minute do
+        perform_enqueued_jobs(only: Chats::ChatResponseJob)
+        Chats::ChatResponseJob.perform_now(@chat.id, @message.id)
+      end
+      assert_equal 1, requests
+      assert_nil @chat.reload.response_error
+      refute @chat.response_pending?
+      refute @chat.messages.exists?(placeholder.id)
+      assert_equal 1, @chat.ruby_llm_usages.count
+    end
+  end
+
+  test "another process claiming the chat just before completion does not trigger an answer error" do
+    job = Chats::ChatResponseJob.new(@chat.id, @message.id)
+    def job.answer(chat)
+      chat.update!(claim_token: "other-worker", claimed_until: 45.seconds.from_now)
+      super
+    end
+    with_openai_stubs(Faraday::Adapter::Test::Stubs.new) do
+      assert_enqueued_with(job: Chats::ChatResponseJob, args: [ @chat.id, @message.id ]) { job.perform_now }
+    end
+    assert_nil @chat.reload.response_error
+    assert @chat.response_pending?
+    assert_empty @chat.ruby_llm_usages
   end
 
   test "redelivery resumes after persisted instructions and an abandoned empty placeholder" do

@@ -32,7 +32,7 @@ module ChatsLlmHelpers
     end
     RubyLLM.config.bedrock_credential_provider = Aws::Credentials.new("TESTKEY", "test-secret", "test-session")
     RubyLLM.config.bedrock_region = "us-west-2"
-    RubyLLM.config.bedrock_mantle_api_base = "https://bedrock-mantle.us-west-2.api.aws/openai"
+    RubyLLM.config.bedrock_mantle_api_base = "https://bedrock-mantle.us-west-2.api.aws"
     RubyLLM.config.openai_api_key = "fixture-openai-key"
     RubyLLM.models.load_from_json
     with_chat_models(environment) { yield }

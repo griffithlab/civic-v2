@@ -2,8 +2,7 @@ module Chats
   class Message < ApplicationRecord
     self.table_name = "chats_messages"
 
-    acts_as_message chat_class: "Chats::Chat", chat_foreign_key: :chat_id
-    has_many_attached :attachments
+    acts_as_message chat_class: "Chats::Chat", chat_foreign_key: :chat_id, broadcasts: false
 
     after_create_commit :broadcast_message_append
     after_update_commit :broadcast_message_update
