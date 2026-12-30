@@ -271,6 +271,51 @@ class Chats::ChatJobTest < ActiveSupport::TestCase
     assert button.at_css("#chat_send[data-composer-target='send'][data-pending='false']")
   end
 
+  test "a disconnected stream cannot publish an answer even when the text is valid JSON" do
+    stubs = Faraday::Adapter::Test::Stubs.new
+    stubs.post("/v1/responses") do |env|
+      output = answer_output({ answer_text: "Partial answer", sources_cited: [] }.to_json)
+      responses_stream_response(env, output: output, disconnect: true)
+    end
+    with_openai_stubs(stubs) do
+      2.times { Chats::ChatResponseJob.perform_now(@chat.id, @message.id) }
+    end
+    assert_match(/could not be completed/, @chat.reload.response_error)
+    refute @chat.response_pending?
+    refute @chat.messages.where(role: :assistant).exists?
+    usage = @chat.ruby_llm_usages.sole
+    assert_equal "failed", usage.status
+    assert_nil usage.total_cost
+    assert Chats::RateLimit.check(@chat.user).exceeded?
+  end
+
+  [
+    [ "development", 429, { error: { code: "insufficient_quota", message: "Quota exhausted" } } ],
+    [ "development", 524, { error: { message: "Gateway timeout" } } ],
+    [ "production", 408, { message: "Request timeout" } ],
+    [ "production", 424, { message: "Model error" } ],
+  ].each do |environment, status, body|
+    test "#{environment} records HTTP #{status} once without retrying the provider" do
+      requests = 0
+      stubs = Faraday::Adapter::Test::Stubs.new
+      path = environment == "production" ? "/openai/v1/responses" : "/v1/responses"
+      stubs.post(path) do
+        requests += 1
+        [ status, { "Content-Type" => "application/json" }, body.to_json ]
+      end
+      with_llm_stubs(stubs, environment: environment) do
+        2.times { Chats::ChatResponseJob.perform_now(@chat.id, @message.id) }
+      end
+      assert_equal 1, requests
+      assert_match(/could not be completed/, @chat.reload.response_error)
+      refute @chat.response_pending?
+      usage = @chat.ruby_llm_usages.sole
+      assert_equal "failed", usage.status
+      assert_equal 0, usage.total_cost
+      assert Chats::RateLimit.check(@chat.user).allowed?
+    end
+  end
+
   test "failed billable attempt is recorded without automatic retries and shows an error" do
     requests = 0
     stubs = Faraday::Adapter::Test::Stubs.new

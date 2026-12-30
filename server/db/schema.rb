@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_170919) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_171958) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -988,6 +988,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_170919) do
     t.string "read_digest"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "source_blob_key"
     t.index ["chat_type", "chat_id", "path"], name: "index_ruby_llm_chat_files_on_chat_type_and_chat_id_and_path"
     t.index ["owner_type", "owner_id"], name: "index_ruby_llm_chat_files_on_owner"
   end
@@ -1068,6 +1069,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_170919) do
     t.string "provider_call_id"
     t.string "namespace"
     t.datetime "claimed_until"
+    t.string "background_result_type"
+    t.bigint "background_result_id"
+    t.index ["background_result_type", "background_result_id"], name: "index_ruby_llm_tool_calls_on_background_result"
     t.index ["message_type", "message_id"], name: "index_ruby_llm_tool_calls_on_message_type_and_message_id"
     t.index ["name"], name: "index_ruby_llm_tool_calls_on_name"
     t.index ["result_type", "result_id"], name: "index_ruby_llm_tool_calls_on_result"
@@ -1114,7 +1118,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_170919) do
     t.index ["owner_type", "owner_id"], name: "index_ruby_llm_usages_on_owner"
     t.index ["status"], name: "index_ruby_llm_usages_on_status"
     t.index ["workflow_id"], name: "index_ruby_llm_usages_on_workflow_id"
-    t.check_constraint "operation::text = ANY (ARRAY['chat'::text, 'embedding'::text, 'moderation'::text, 'image'::text, 'speech'::text, 'transcription'::text, 'ocr'::text, 'rerank'::text, 'judgment'::text, 'video'::text, 'research'::text, 'code_execution'::text])"
+    t.check_constraint "operation::text = ANY (ARRAY['chat'::text, 'embedding'::text, 'moderation'::text, 'image'::text, 'speech'::text, 'transcription'::text, 'ocr'::text, 'rerank'::text, 'judgment'::text, 'video'::text, 'research'::text, 'code_execution'::text, 'composition'::text, 'search'::text, 'fetch'::text])"
     t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'succeeded'::character varying, 'failed'::character varying, 'cancelled'::character varying]::text[])"
   end
 

@@ -124,7 +124,7 @@ gem "csv", "~> 3.3"
 gem "redis", "~> 6.1"
 
 # LLM chat
-gem "ruby_llm", "2.2.3"
+gem "ruby_llm", "2.3.0"
 gem "neighbor", "~> 1.2.1"
 gem "pdf-reader", "~> 2.15"
 gem "turbo-rails"

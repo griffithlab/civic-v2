@@ -48,7 +48,7 @@ module ChatsLlmHelpers
     }.to_json ]
   end
 
-  def responses_stream_response(env, output:, reason: nil)
+  def responses_stream_response(env, output:, reason: nil, disconnect: false)
     response = JSON.parse(responses_response(output: output).last)
     response.merge!("status" => "incomplete", "incomplete_details" => { "reason" => reason }) if reason
     events = output.each_with_index.flat_map do |item, index|
@@ -63,7 +63,7 @@ module ChatsLlmHelpers
         end
       end
     end
-    events << { type: "response.#{response.fetch('status')}", response: response }
+    events << { type: "response.#{response.fetch('status')}", response: response } unless disconnect
     bytes = 0
     events.each do |event|
       chunk = "event: #{event.fetch(:type)}\ndata: #{event.to_json}\n\n"
