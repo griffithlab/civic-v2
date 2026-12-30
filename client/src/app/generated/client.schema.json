@@ -899,7 +899,7 @@
           },
           {
             "name": "unfilteredCount",
-            "description": "When filtered on a subject, user, or organization, the total number of events\nfor that subject/user/organization, irregardless of other filters.",
+            "description": "When filtered on a subject, user, or organization, the total number of events for that subject/user/organization, irregardless of other filters.",
             "args": [],
             "type": {
               "kind": "NON_NULL",
@@ -12419,7 +12419,7 @@
           },
           {
             "name": "unfilteredCountForSubject",
-            "description": "When filtered on a subject, the total number of comments for that subject,\nirregardless of other filters. Returns null when there is no subject.",
+            "description": "When filtered on a subject, the total number of comments for that subject, irregardless of other filters. Returns null when there is no subject.",
             "args": [],
             "type": {
               "kind": "SCALAR",
@@ -17061,7 +17061,7 @@
           },
           {
             "name": "newlyDeprecatedMolecularProfiles",
-            "description": "The molecular profiles linked to this feature's variants that weren't already\ndeprecated and have been newly deprecated by running this mutation.",
+            "description": "The molecular profiles linked to this feature's variants that weren't already deprecated and have been newly deprecated by running this mutation.",
             "args": [],
             "type": {
               "kind": "LIST",
@@ -17403,7 +17403,7 @@
           },
           {
             "name": "newlyDeprecatedMolecularProfiles",
-            "description": "The molecular profiles linked to this variant that weren't already deprecated\nand have been newly deprecated by running this mutation.",
+            "description": "The molecular profiles linked to this variant that weren't already deprecated and have been newly deprecated by running this mutation.",
             "args": [],
             "type": {
               "kind": "LIST",
@@ -18316,7 +18316,7 @@
           },
           {
             "name": "bio",
-            "description": "A short biography describing the user's interests, accomplishments,\nassociations, and/or anything else about they would like to share with the\nCIViC community.",
+            "description": "A short biography describing the user's interests, accomplishments, associations, and/or anything else about they would like to share with the CIViC community.",
             "type": {
               "kind": "NON_NULL",
               "name": null,
@@ -19011,7 +19011,7 @@
           },
           {
             "name": "unfilteredCount",
-            "description": "When filtered on a subject, user, or organization, the total number of events\nfor that subject/user/organization, irregardless of other filters. Returns\nnull when there is no subject, user, or organization.",
+            "description": "When filtered on a subject, user, or organization, the total number of events for that subject/user/organization, irregardless of other filters. Returns null when there is no subject, user, or organization.",
             "args": [],
             "type": {
               "kind": "NON_NULL",
@@ -19098,7 +19098,7 @@
       {
         "kind": "ENUM",
         "name": "EventFeedMode",
-        "description": "The context of an event feed, i.e. what is the root subject of the feed. This\noption is a no-op when accessing events via a parent.",
+        "description": "The context of an event feed, i.e. what is the root subject of the feed. This option is a no-op when accessing events via a parent.",
         "isOneOf": null,
         "fields": null,
         "inputFields": null,
@@ -27727,7 +27727,7 @@
           },
           {
             "name": "unfilteredCountForSubject",
-            "description": "When filtered on a subject, the total number of flags for that subject,\nirregardless of other filters. Returns null when there is no subject.",
+            "description": "When filtered on a subject, the total number of flags for that subject, irregardless of other filters. Returns null when there is no subject.",
             "args": [],
             "type": {
               "kind": "SCALAR",
@@ -39020,7 +39020,7 @@
       {
         "kind": "UNION",
         "name": "MolecularProfileSegment",
-        "description": "A segment of a molecular profile. Either a string representing a boolean\noperator or a tag component representing a gene or variant",
+        "description": "A segment of a molecular profile. Either a string representing a boolean operator or a tag component representing a gene or variant",
         "isOneOf": null,
         "fields": null,
         "inputFields": null,
@@ -39160,7 +39160,7 @@
         "fields": [
           {
             "name": "acceptRevisions",
-            "description": "Accept multiple revisions by ID. The accepting user must be an editor with a\nvalid conflict of interest statement on file and the revisions must not be\ntheir own. The revisions must be for the same subject. The revisions may not\nconflict, i.e. be for the same field.",
+            "description": "Accept multiple revisions by ID. The accepting user must be an editor with a valid conflict of interest statement on file and the revisions must not be their own. The revisions must be for the same subject. The revisions may not conflict, i.e. be for the same field.",
             "args": [
               {
                 "name": "input",
@@ -39624,7 +39624,7 @@
           },
           {
             "name": "deprecateFeature",
-            "description": "Deprecate a feature to prevent it from being used in the future and implicitly\ndeprecate all the variants and molecular profiles linked to this feature.",
+            "description": "Deprecate a feature to prevent it from being used in the future and implicitly deprecate all the variants and molecular profiles linked to this feature.",
             "args": [
               {
                 "name": "input",
@@ -39653,7 +39653,7 @@
           },
           {
             "name": "deprecateVariant",
-            "description": "Deprecate a variant to prevent it from being used in the future and implicitly\ndeprecate all the molecular profiles linked to this variant.",
+            "description": "Deprecate a variant to prevent it from being used in the future and implicitly deprecate all the molecular profiles linked to this variant.",
             "args": [
               {
                 "name": "input",
@@ -39827,7 +39827,7 @@
           },
           {
             "name": "rejectRevisions",
-            "description": "Reject one or more revisions by ID or revision set ID. Any user may reject a\nRevision that they submitted themselves. Otherwise, the rejecting user must be\nan editor with valid conflict of interest statement on file.",
+            "description": "Reject one or more revisions by ID or revision set ID. Any user may reject a Revision that they submitted themselves. Otherwise, the rejecting user must be an editor with valid conflict of interest statement on file.",
             "args": [
               {
                 "name": "input",
@@ -39856,7 +39856,7 @@
           },
           {
             "name": "resolveFlag",
-            "description": "Resolve a flag on a CIViC entity indicating that it was either erroneously flagged or the issue has been resolved.\nAny user may resolve their own flag however only editors with valid conflict\nof interest statements can resolve other flags.",
+            "description": "Resolve a flag on a CIViC entity indicating that it was either erroneously flagged or the issue has been resolved.\nAny user may resolve their own flag however only editors with valid conflict of interest statements can resolve other flags.",
             "args": [
               {
                 "name": "input",
@@ -45834,7 +45834,7 @@
               },
               {
                 "name": "approvingOrganizations",
-                "description": "Filter AIDs by Organizations that have approved them. Specifying multiple\nIDs will return Assertions approved by any of the Organizations.",
+                "description": "Filter AIDs by Organizations that have approved them. Specifying multiple IDs will return Assertions approved by any of the Organizations.",
                 "type": {
                   "kind": "INPUT_OBJECT",
                   "name": "OrganizationFilter",
@@ -58165,7 +58165,7 @@
           },
           {
             "name": "unfilteredCountForSubject",
-            "description": "When filtered on a subject, the total number of revisions for that subject,\nirregardless of other filters. Null when no subject provided.",
+            "description": "When filtered on a subject, the total number of revisions for that subject, irregardless of other filters. Null when no subject provided.",
             "args": [],
             "type": {
               "kind": "SCALAR",

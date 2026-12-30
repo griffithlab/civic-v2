@@ -34,6 +34,6 @@ class FindRetractedSources < ApplicationJob
   end
 
   def latest_retraction_watch_path
-    "https://api.labs.crossref.org/data/retractionwatch?ginny@crossref.org"
+    "https://gitlab.com/crossref/retraction-watch-data/-/raw/main/retraction_watch.csv?ref_type=heads&inline=false"
   end
 end

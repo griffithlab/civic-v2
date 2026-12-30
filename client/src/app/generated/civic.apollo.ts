@@ -107,10 +107,7 @@ export type ActivityInterfaceConnection = {
   subjectTypes: Array<ActivitySubjectInput>;
   /** The total number of records in this filtered collection. */
   totalCount: Scalars['Int']['output'];
-  /**
-   * When filtered on a subject, user, or organization, the total number of events
-   * for that subject/user/organization, irregardless of other filters.
-   */
+  /** When filtered on a subject, user, or organization, the total number of events for that subject/user/organization, irregardless of other filters. */
   unfilteredCount: Scalars['Int']['output'];
   /** List of all users that have performed an activity on the subject entity. */
   uniqueParticipants: Array<User>;
@@ -1488,10 +1485,7 @@ export type CommentConnection = {
   pageInfo: PageInfo;
   /** The total number of records in this filtered collection. */
   totalCount: Scalars['Int']['output'];
-  /**
-   * When filtered on a subject, the total number of comments for that subject,
-   * irregardless of other filters. Returns null when there is no subject.
-   */
+  /** When filtered on a subject, the total number of comments for that subject, irregardless of other filters. Returns null when there is no subject. */
   unfilteredCountForSubject?: Maybe<Scalars['Int']['output']>;
   /** List of all users that have commented on this entity. */
   uniqueCommenters: Array<User>;
@@ -2114,10 +2108,7 @@ export type DeprecateFeaturePayload = {
   clientMutationId?: Maybe<Scalars['String']['output']>;
   /** The deprecated Feature. */
   feature?: Maybe<Feature>;
-  /**
-   * The molecular profiles linked to this feature's variants that weren't already
-   * deprecated and have been newly deprecated by running this mutation.
-   */
+  /** The molecular profiles linked to this feature's variants that weren't already deprecated and have been newly deprecated by running this mutation. */
   newlyDeprecatedMolecularProfiles?: Maybe<Array<MolecularProfile>>;
   /** The variants linked to this feature that are newly deprecated. */
   newlyDeprecatedVariants?: Maybe<Array<VariantInterface>>;
@@ -2161,10 +2152,7 @@ export type DeprecateVariantPayload = {
   __typename: 'DeprecateVariantPayload';
   /** A unique identifier for the client performing the mutation. */
   clientMutationId?: Maybe<Scalars['String']['output']>;
-  /**
-   * The molecular profiles linked to this variant that weren't already deprecated
-   * and have been newly deprecated by running this mutation.
-   */
+  /** The molecular profiles linked to this variant that weren't already deprecated and have been newly deprecated by running this mutation. */
   newlyDeprecatedMolecularProfiles?: Maybe<Array<MolecularProfile>>;
   /** The deprecated Variant. */
   variant?: Maybe<VariantInterface>;
@@ -2274,11 +2262,7 @@ export type DownloadableFile = {
 export type EditUserInput = {
   /** The user's area of expertise */
   areaOfExpertise: NullableAreaOfExpertiseTypeInput;
-  /**
-   * A short biography describing the user's interests, accomplishments,
-   * associations, and/or anything else about they would like to share with the
-   * CIViC community.
-   */
+  /** A short biography describing the user's interests, accomplishments, associations, and/or anything else about they would like to share with the CIViC community. */
   bio: NullableStringInput;
   /** A unique identifier for the client performing the mutation. */
   clientMutationId?: InputMaybe<Scalars['String']['input']>;
@@ -2376,11 +2360,7 @@ export type EventConnection = {
   participatingOrganizations: Array<Organization>;
   /** The total number of records in this filtered collection. */
   totalCount: Scalars['Int']['output'];
-  /**
-   * When filtered on a subject, user, or organization, the total number of events
-   * for that subject/user/organization, irregardless of other filters. Returns
-   * null when there is no subject, user, or organization.
-   */
+  /** When filtered on a subject, user, or organization, the total number of events for that subject/user/organization, irregardless of other filters. Returns null when there is no subject, user, or organization. */
   unfilteredCount: Scalars['Int']['output'];
   /** List of all users that have generated an event on the subject entity. */
   uniqueParticipants: Array<User>;
@@ -2395,10 +2375,7 @@ export type EventEdge = {
   node?: Maybe<Event>;
 };
 
-/**
- * The context of an event feed, i.e. what is the root subject of the feed. This
- * option is a no-op when accessing events via a parent.
- */
+/** The context of an event feed, i.e. what is the root subject of the feed. This option is a no-op when accessing events via a parent. */
 export enum EventFeedMode {
   Organization = 'ORGANIZATION',
   Subject = 'SUBJECT',
@@ -3358,10 +3335,7 @@ export type FlagConnection = {
   pageInfo: PageInfo;
   /** The total number of records in this filtered collection. */
   totalCount: Scalars['Int']['output'];
-  /**
-   * When filtered on a subject, the total number of flags for that subject,
-   * irregardless of other filters. Returns null when there is no subject.
-   */
+  /** When filtered on a subject, the total number of flags for that subject, irregardless of other filters. Returns null when there is no subject. */
   unfilteredCountForSubject?: Maybe<Scalars['Int']['output']>;
   /** List of all users that have flagged this entity. */
   uniqueFlaggingUsers: Array<User>;
@@ -4665,10 +4639,7 @@ export type MolecularProfileSearchFilter = {
   subFilters?: InputMaybe<Array<MolecularProfileSearchFilter>>;
 };
 
-/**
- * A segment of a molecular profile. Either a string representing a boolean
- * operator or a tag component representing a gene or variant
- */
+/** A segment of a molecular profile. Either a string representing a boolean operator or a tag component representing a gene or variant */
 export type MolecularProfileSegment = Feature | MolecularProfileTextSegment | Variant;
 
 export type MolecularProfileTextSegment = {
@@ -4692,12 +4663,7 @@ export enum MolecularProfilesSortColumns {
 
 export type Mutation = {
   __typename: 'Mutation';
-  /**
-   * Accept multiple revisions by ID. The accepting user must be an editor with a
-   * valid conflict of interest statement on file and the revisions must not be
-   * their own. The revisions must be for the same subject. The revisions may not
-   * conflict, i.e. be for the same field.
-   */
+  /** Accept multiple revisions by ID. The accepting user must be an editor with a valid conflict of interest statement on file and the revisions must not be their own. The revisions must be for the same subject. The revisions may not conflict, i.e. be for the same field. */
   acceptRevisions?: Maybe<AcceptRevisionsPayload>;
   /** Add a comment to any commentable entity. */
   addComment?: Maybe<AddCommentPayload>;
@@ -4733,15 +4699,9 @@ export type Mutation = {
   deleteComment?: Maybe<DeleteCommentPayload>;
   /** Deprecate a complex molecular profile to prevent it from being used in the future. */
   deprecateComplexMolecularProfile?: Maybe<DeprecateComplexMolecularProfilePayload>;
-  /**
-   * Deprecate a feature to prevent it from being used in the future and implicitly
-   * deprecate all the variants and molecular profiles linked to this feature.
-   */
+  /** Deprecate a feature to prevent it from being used in the future and implicitly deprecate all the variants and molecular profiles linked to this feature. */
   deprecateFeature?: Maybe<DeprecateFeaturePayload>;
-  /**
-   * Deprecate a variant to prevent it from being used in the future and implicitly
-   * deprecate all the molecular profiles linked to this variant.
-   */
+  /** Deprecate a variant to prevent it from being used in the future and implicitly deprecate all the molecular profiles linked to this variant. */
   deprecateVariant?: Maybe<DeprecateVariantPayload>;
   /** Updated currently logged in Users's profile */
   editUser?: Maybe<EditUserPayload>;
@@ -4753,16 +4713,11 @@ export type Mutation = {
   moderateAssertion?: Maybe<ModerateAssertionPayload>;
   /** Perform moderation actions on an evidence item such as accepting, rejecting, or reverting. */
   moderateEvidenceItem?: Maybe<ModerateEvidenceItemPayload>;
-  /**
-   * Reject one or more revisions by ID or revision set ID. Any user may reject a
-   * Revision that they submitted themselves. Otherwise, the rejecting user must be
-   * an editor with valid conflict of interest statement on file.
-   */
+  /** Reject one or more revisions by ID or revision set ID. Any user may reject a Revision that they submitted themselves. Otherwise, the rejecting user must be an editor with valid conflict of interest statement on file. */
   rejectRevisions?: Maybe<RejectRevisionsPayload>;
   /**
    * Resolve a flag on a CIViC entity indicating that it was either erroneously flagged or the issue has been resolved.
-   * Any user may resolve their own flag however only editors with valid conflict
-   * of interest statements can resolve other flags.
+   * Any user may resolve their own flag however only editors with valid conflict of interest statements can resolve other flags.
    */
   resolveFlag?: Maybe<ResolveFlagPayload>;
   /** Revoke an API key for the current user. */
@@ -7244,10 +7199,7 @@ export type RevisionConnection = {
   revisedFieldNames: Array<FieldName>;
   /** The total number of records in this filtered collection. */
   totalCount: Scalars['Int']['output'];
-  /**
-   * When filtered on a subject, the total number of revisions for that subject,
-   * irregardless of other filters. Null when no subject provided.
-   */
+  /** When filtered on a subject, the total number of revisions for that subject, irregardless of other filters. Null when no subject provided. */
   unfilteredCountForSubject?: Maybe<Scalars['Int']['output']>;
   /** List of all users that have accepted/rejected/superseded a revision to this entity. */
   uniqueResolvers: Array<User>;

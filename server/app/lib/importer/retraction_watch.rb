@@ -1,124 +1,120 @@
 require "csv"
 module Importer
   class RetractionWatch
-    attr_reader :file_path, :existing_retracted_source_ids
+    RETRACTION_FLAG_TEXT = "Source has been marked as retracted by Retraction Watch"
+    RESOLUTION_TEXT = "Source is no longer marked as retracted by Retraction Watch"
+    REEVALUATION_FLAG_TEXT = "#{RESOLUTION_TEXT}. Re-evaluate EID for potential acceptance."
+    STATUS_NOTICES = %w[Retraction Reinstatement].freeze
+    REQUIRED_HEADERS = %w[RetractionPubMedID OriginalPaperPubMedID RetractionNature RetractionDate Reason]
+
+    Notice = Data.define(:nature, :date, :reasons) do
+      def priority
+        # The latest retraction or reinstatement decides status. Keep the retraction on a tie.
+        [
+          STATUS_NOTICES.include?(nature) ? 1 : 0,
+          date,
+          nature == "Retraction" ? 1 : 0,
+          nature,
+          reasons.to_s,
+        ]
+      end
+    end
+
+    attr_reader :file_path
     def initialize(file_path)
       @file_path = file_path
-      @existing_retracted_source_ids = Source.where(retracted: true).pluck(:id)
     end
 
     def import
-      update_retraction_status
-      reset_removed_sources
+      notices = notices_by_pubmed_id
+      ActiveRecord::Base.transaction do
+        sources = Source.where(source_type: "PubMed")
+        sources.where(citation_id: notices.keys).or(sources.where(retracted: true)).find_each do |source|
+          update_retraction_status(source, notices[source.citation_id])
+        end
+      end
     end
 
     private
-    def update_retraction_status
-      ActiveRecord::Base.transaction do
-        File.open(file_path, "r:ISO-8859-1") do |file|
-          CSV.foreach(file, col_sep: ",", headers: true, liberal_parsing: true, encoding: "iso-8859-1:utf-8") do |line|
-            pubmed_ids = parse_pubmed_ids(line)
-            next unless pubmed_ids.size > 0
-            process_line(pubmed_ids, line)
-          end
+    def notices_by_pubmed_id
+      notices = {}
+      CSV.foreach(file_path, headers: true, return_headers: true, liberal_parsing: true, encoding: "UTF-8") do |line|
+        if line.header_row?
+          missing = REQUIRED_HEADERS - line.headers
+          raise ArgumentError, "Missing Retraction Watch columns: #{missing.join(', ')}" if missing.any?
+          next
+        end
+
+        pubmed_ids = parse_pubmed_ids(line)
+        next if pubmed_ids.empty?
+
+        nature = line["RetractionNature"].to_s.strip
+        raise ArgumentError, "Missing Retraction Watch notice type" if nature.empty?
+
+        date = DateTime.strptime(line["RetractionDate"].to_s, "%m/%d/%Y")
+        notice = Notice.new(nature, date, line["Reason"].presence)
+        pubmed_ids.each do |id|
+          notices[id] = [ notices[id], notice ].compact.max_by(&:priority)
         end
       end
+      raise ArgumentError, "No PubMed IDs in Retraction Watch feed" if notices.empty?
+
+      notices
     end
 
     def parse_pubmed_ids(line)
-      pubmed_ids = [ "RetractionPubMedID", "OriginalPaperPubMedID" ].map do |key|
-        if line[key].present? && line[key] != "0"
-          line[key]
-        end
+      [ "RetractionPubMedID", "OriginalPaperPubMedID" ].filter_map do |key|
+        id = line[key].to_s.strip
+        next if id.empty? || id == "0"
+        raise ArgumentError, "Invalid Retraction Watch PubMed ID: #{id}" unless id.match?(/\A\d+\z/)
+
+        id
       end
-      pubmed_ids.compact
     end
 
-    def process_line(pubmed_ids, line)
-      sources = Source.where(citation_id: pubmed_ids, source_type: "PubMed")
-      if sources.present?
-        sources.each do |source|
-          original_retraction_nature = source.retraction_nature
-          source.retracted = true
-          source.retraction_nature = line["RetractionNature"]
-          month, day, year = line["RetractionDate"].split(" ")[0].split("/")
-          source.retraction_date = DateTime.new(year.to_i, month.to_i, day.to_i)
-          source.retraction_reasons = line["Reason"]
-          source.save!
+    def update_retraction_status(source, notice)
+      was_retraction = source.retraction_nature == "Retraction"
+      source.update!(
+        retracted: notice.present?,
+        retraction_nature: notice&.nature,
+        retraction_date: notice&.date,
+        retraction_reasons: notice&.reasons
+      )
 
-          if line["RetractionNature"] == "Retraction"
-            add_eid_flags(source)
-          elsif original_retraction_nature == "Retraction" and line["RetractionNature"] != "Retraction"
-            resolve_eid_flags(source)
-            flag_eids_for_reevaluation(source)
-          end
-
-          existing_retracted_source_ids.delete(source.id)
+      if source.retraction_nature == "Retraction"
+        source.evidence_items.each { |eid| flag_eid(eid, RETRACTION_FLAG_TEXT) }
+      elsif was_retraction
+        source.evidence_items.each do |eid|
+          resolve_retraction_flags(eid)
+          flag_eid(eid, REEVALUATION_FLAG_TEXT) if eid.status == "rejected"
         end
       end
     end
 
-    def add_eid_flags(source)
-      civicbot_user_id = Constants::CIVICBOT_USER_ID
-      civicbot_user = User.find(civicbot_user_id)
-      text = "Source has been marked as retracted by Retraction Watch"
-      source.evidence_items.each do |obj|
-        if obj.flags.select { |f| f.state == "open" && f.open_activity.note == text && f.open_activity.user_id == civicbot_user_id }.count == 0
-          Activities::FlagEntity.new(
-            flagging_user: civicbot_user,
-            flaggable: obj,
-            organization_id: nil,
-            note: text
-          ).perform
-        end
+    def open_bot_flags(eid, text)
+      eid.flags.select do |flag|
+        flag.state == "open" &&
+          flag.open_activity&.user_id == Constants::CIVICBOT_USER_ID &&
+          flag.open_activity.note == text
       end
     end
 
-    def resolve_eid_flags(source)
-      civicbot_user_id = Constants::CIVICBOT_USER_ID
-      civicbot_user = User.find(civicbot_user_id)
-      original_flag_text = "Source has been marked as retracted by Retraction Watch"
-      resolving_text = "Source is no longer marked as retracted by Retraction Watch"
-      source.evidence_items.each do |obj|
-        obj.flags.select { |f| f.state == "open" && f.open_activity.note == text && f.open_activity.user_id == civicbot_user_id }.each do |flag|
-          cmd = Activities::ResolveFlag.new(
-            flag: flag,
-            resolving_user: civicbot_user,
-            organization_id: nil,
-            note: resolving_text
-          ).perform
-        end
+    def flag_eid(eid, text)
+      return if open_bot_flags(eid, text).any?
+
+      cmd = Activities::FlagEntity.new(flagging_user: civicbot, flaggable: eid, note: text).perform
+      raise cmd.errors.join(", ") unless cmd.succeeded?
+    end
+
+    def resolve_retraction_flags(eid)
+      open_bot_flags(eid, RETRACTION_FLAG_TEXT).each do |flag|
+        cmd = Activities::ResolveFlag.new(resolving_user: civicbot, flag: flag, note: RESOLUTION_TEXT).perform
+        raise cmd.errors.join(", ") unless cmd.succeeded?
       end
     end
 
-    def flag_eids_for_reevaluation(source)
-      civicbot_user_id = Constants::CIVICBOT_USER_ID
-      civicbot_user = User.find(civicbot_user_id)
-      text = "Source is no longer marked as retracted by Retraction Watch. Re-evaluate EID for potential acceptance."
-      source.evidence_items.select { |e| e.status == "rejected" }.each do |obj|
-        if obj.flags.select { |f| f.state == "open" && f.open_activity.note == text && f.open_activity.user_id == civicbot_user_id }.count == 0
-          Activities::FlagEntity.new(
-            flagging_user: civicbot_user,
-            flaggable: obj,
-            organization_id: nil,
-            note: text
-          ).perform
-        end
-      end
-    end
-
-    def reset_removed_sources
-      existing_retracted_source_ids.each do |source_id|
-        source = Source.find(source_id)
-        source.retracted = false
-        source.retraction_nature = nil
-        source.retraction_date = nil
-        source.retraction_reasons = nil
-        source.save!
-
-        resolve_eid_flags(source)
-        flag_eids_for_reevaluation(source)
-      end
+    def civicbot
+      @civicbot ||= User.find(Constants::CIVICBOT_USER_ID)
     end
   end
 end
